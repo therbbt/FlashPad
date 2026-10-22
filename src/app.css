@@ -6,7 +6,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* Fallback only - matches the "FlashPad Dark" palette. The real palette
-     (any of the FlashPad/Catppuccin options) is applied over these as
+     (any of the FlashPad/Catppuccin/Therbbthole options) is applied over these as
      inline custom properties on <html> by applyPalette() in App.svelte
      once settings have loaded, which always wins on specificity. This is
      just so nothing is unstyled/undefined in the narrow window before that

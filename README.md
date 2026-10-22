@@ -83,8 +83,9 @@ jot something down in a tree of notes, and hide it again.
   supports `j`/`k` to move focus up/down when vim mode is on. The current
   mode (NORMAL/INSERT/etc.) shows in the footer.
 - **Themeable** — light/dark mode, each with its own independently
-  selectable color palette (FlashPad's own light/dark looks, or Catppuccin
-  Latte/Frappé/Macchiato/Mocha).
+  selectable color palette (FlashPad's own light/dark looks, Catppuccin
+  Latte/Frappé/Macchiato/Mocha, or Therbbthole to match the Omarchy theme
+  of the same name).
 - **Autostart on login**.
 - **Local storage** — notes are persisted locally via a SQLite-backed store;
   manage multiple databases, switch between them, and rely on automatic

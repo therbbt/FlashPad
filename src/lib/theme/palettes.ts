@@ -112,6 +112,27 @@ export const PALETTES: Palette[] = [
       mdColor: '#cba6f7',
     },
   },
+  // Matches the Therbbthole Omarchy theme, so FlashPad looks like the rest
+  // of the desktop. Mapped from its colors.toml the same way as Catppuccin
+  // above: dark_background/background/lighter_background for the three
+  // tiers, foreground and dark_foreground for the text, the selection color
+  // for borders, and the theme's pink accent. The markdown indicator takes
+  // the theme's violet (its "blue") rather than a second pink.
+  {
+    id: 'therbbthole',
+    name: 'Therbbthole',
+    mode: 'dark',
+    colors: {
+      bg: '#110920',
+      panel: '#170c29',
+      panel2: '#291236',
+      text: '#fde3e3',
+      muted: '#a07fb5',
+      border: '#3a1f55',
+      accent: '#e955a0',
+      mdColor: '#9d8cf0',
+    },
+  },
 ];
 
 export const DEFAULT_LIGHT_PALETTE_ID = 'flashpad-light';
@@ -131,7 +152,7 @@ const hexToRgba = (hex: string, alpha: number): string => {
 };
 
 // Applied as inline custom properties on <html> rather than through a
-// stylesheet, since the active palette is a runtime choice (any of six, not
+// stylesheet, since the active palette is a runtime choice (any of seven, not
 // just "light" or "dark") - CSS alone can't express that without generating
 // a rule per palette. `color-scheme` (native scrollbars/form controls) stays
 // on the static `data-theme` rules in App.svelte's <style>, since that only
