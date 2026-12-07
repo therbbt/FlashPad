@@ -97,7 +97,10 @@
   // that platform and this keeps the frontend's shell flush with the
   // (now opaque) window to match, the same as a squared/maximized window.
   let isWindows = false;
-  $: windowSquared = titleBarSquared || isWindows;
+  // Under a tiling compositor (Hyprland) too: it draws the window's own
+  // border, rounding and shadow, so the shell's transparent shadow margin
+  // would only show up as padding between its focus border and the app.
+  $: windowSquared = titleBarSquared || isWindows || tilingWm;
   // The shell's shadow margin is a CSS custom property (inherited by every
   // overlay/dialog's own `inset`, not just .app-shell - see app.css) rather
   // than a class-scoped value, since dialogs render as App.svelte siblings
@@ -1258,9 +1261,10 @@
     // below), so there's no risk of a visible flash of the wrong corner
     // style regardless of how long it takes.
     const platformPromise = invoke<string>('platform_name').catch(() => 'unknown');
-    void invoke<boolean>('uses_tiling_wm')
-      .then((tiling) => (tilingWm = tiling))
-      .catch(() => {});
+    // Awaited before the reveal too (see `finally` below), since it decides
+    // whether the window is squared off.
+    const tilingPromise = invoke<boolean>('uses_tiling_wm').catch(() => false);
+    void tilingPromise.then((tiling) => (tilingWm = tiling));
     try {
       // Loaded and applied ahead of databaseService.init() below,
       // deliberately in its own try/catch: the visible theme shouldn't
@@ -1348,6 +1352,7 @@
       status.set(err instanceof Error ? err.message : 'Startup error');
     } finally {
       isWindows = (await platformPromise) === 'windows';
+      tilingWm = await tilingPromise;
       // Window starts invisible (tauri.conf.json) specifically so nothing
       // shows before this point - the double rAF waits for the browser to
       // have actually painted the just-loaded content (size/theme/notes),
