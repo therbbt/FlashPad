@@ -112,8 +112,7 @@
     gap: 0.3rem;
     height: 30px;
     padding: 0 0.5rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
+    background: var(--sidebar, var(--panel));
   }
 
   .toolbar-btn {
@@ -122,7 +121,7 @@
     gap: 0.25rem;
     height: 22px;
     border: 0;
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     padding: 0 0.4rem;
     background: transparent;
     color: var(--muted);

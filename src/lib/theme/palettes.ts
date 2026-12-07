@@ -11,6 +11,25 @@ export interface Palette {
     border: string;
     accent: string;
     mdColor: string;
+    // Icon for a note that has subnotes. Optional: the shared amber
+    // (DEFAULT_FOLDER_COLOR) unless a palette has a color of its own for
+    // it, as Therbbthole does.
+    folder?: string;
+    // The notes list's and the editor area's backgrounds. Optional: panel
+    // and bg unless a palette sets its own, as Therbbthole does - only
+    // these two areas change, not the dialogs and menus that also use
+    // panel/bg.
+    sidebar?: string;
+    editor?: string;
+    // Behind the open note in the notes list. Optional: panel2 unless a
+    // palette has a selection color of its own.
+    selection?: string;
+    // Note icons in the notes list: plain notes and Editor-mode (code)
+    // notes - Markdown notes use mdColor. code also colors the active
+    // Editor mode button. Optional: muted and accent unless a palette sets
+    // its own.
+    note?: string;
+    code?: string;
   };
 }
 
@@ -116,8 +135,11 @@ export const PALETTES: Palette[] = [
   // of the desktop. Mapped from its colors.toml the same way as Catppuccin
   // above: dark_background/background/lighter_background for the three
   // tiers, foreground and dark_foreground for the text, the selection color
-  // for borders, and the theme's pink accent. The markdown indicator takes
-  // the theme's violet (its "blue") rather than a second pink.
+  // for borders, and the theme's pink accent. The sidebar and editor then
+  // swap the first two, like Hop's therbbt theme: the editor sits on the
+  // theme's background and the sidebar on the darker dark_background. The markdown indicator takes
+  // the theme's violet (its "blue") rather than a second pink, and folders
+  // the theme's cyan.
   {
     id: 'therbbthole',
     name: 'Therbbthole',
@@ -131,9 +153,22 @@ export const PALETTES: Palette[] = [
       border: '#3a1f55',
       accent: '#e955a0',
       mdColor: '#9d8cf0',
+      // Cyan, like folders in Hop's therbbt theme: pink marks the open
+      // note, cyan marks a place that holds other notes.
+      folder: '#7ad7e0',
+      sidebar: '#110920',
+      editor: '#170c29',
+      // The theme's own selection color from colors.toml.
+      selection: '#3a1f55',
+      // Plain notes in the theme's pink, like sessions in Hop; code notes
+      // take its green, since pink and cyan are taken.
+      note: '#e955a0',
+      code: '#9be2b0',
     },
   },
 ];
+
+export const DEFAULT_FOLDER_COLOR = '#e8a33d';
 
 export const DEFAULT_LIGHT_PALETTE_ID = 'flashpad-light';
 export const DEFAULT_DARK_PALETTE_ID = 'flashpad-dark';
@@ -168,4 +203,10 @@ export const applyPalette = (palette: Palette): void => {
   root.setProperty('--accent', palette.colors.accent);
   root.setProperty('--accent-soft', hexToRgba(palette.colors.accent, 0.16));
   root.setProperty('--md-color', palette.colors.mdColor);
+  root.setProperty('--folder', palette.colors.folder ?? DEFAULT_FOLDER_COLOR);
+  root.setProperty('--sidebar', palette.colors.sidebar ?? palette.colors.panel);
+  root.setProperty('--editor', palette.colors.editor ?? palette.colors.bg);
+  root.setProperty('--selection', palette.colors.selection ?? palette.colors.panel2);
+  root.setProperty('--note', palette.colors.note ?? palette.colors.muted);
+  root.setProperty('--code', palette.colors.code ?? palette.colors.accent);
 };

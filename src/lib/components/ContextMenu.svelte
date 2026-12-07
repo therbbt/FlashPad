@@ -114,8 +114,8 @@
     min-width: 170px;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.25rem;
     display: flex;
     flex-direction: column;
@@ -133,7 +133,7 @@
     text-align: left;
     padding: 0.35rem 0.5rem;
     font-size: 0.8rem;
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     cursor: pointer;
   }
 

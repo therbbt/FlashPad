@@ -152,34 +152,33 @@
         fill="currentColor"
         d="M1.5 3A1.5 1.5 0 0 1 3 1.5h3.17a1.5 1.5 0 0 1 1.06.44l.83.82H13A1.5 1.5 0 0 1 14.5 4.26V12.5A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5V3Z"
       />
-      {#if item.isMarkdown}
-        <text x="7.9" y="12.2" text-anchor="middle" font-size="5.2" font-weight="800" fill="#fff" font-family="inherit">MD</text>
-      {/if}
-    </svg>
-  {:else if item.isEditorMode}
-    <svg class="icon editor-icon" width="16" height="16" viewBox="0 0 16 16">
-      <path
-        fill="currentColor"
-        d="M4 1.5h5.17a1 1 0 0 1 .7.3l2.83 2.83a1 1 0 0 1 .3.7V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1Z"
-      />
-      {#if item.isMarkdown}
-        <text x="7.7" y="12.4" text-anchor="middle" font-size="5.6" font-weight="800" fill="#fff" font-family="inherit">MD</text>
-      {/if}
-    </svg>
-  {:else if item.isMarkdown}
-    <svg class="icon md-icon" width="16" height="16" viewBox="0 0 16 16">
-      <path
-        fill="currentColor"
-        d="M4 1.5h5.17a1 1 0 0 1 .7.3l2.83 2.83a1 1 0 0 1 .3.7V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1Z"
-      />
-      <text x="7.7" y="12.4" text-anchor="middle" font-size="5.6" font-weight="800" fill="#fff" font-family="inherit">MD</text>
     </svg>
   {:else}
-    <svg class="icon note-icon" width="16" height="16" viewBox="0 0 16 16">
-      <path
-        fill="currentColor"
-        d="M4 1.5h5.17a1 1 0 0 1 .7.3l2.83 2.83a1 1 0 0 1 .3.7V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1Z"
-      />
+    <!-- Outlined like Hop's session icons: one page shape, with what's
+         inside telling the note's kind apart - code brackets for Editor
+         mode, a # for Markdown, plain text lines otherwise. -->
+    <svg
+      class="icon note-icon"
+      class:code-icon={item.isEditorMode}
+      class:md-icon={item.isMarkdown && !item.isEditorMode}
+      width="15"
+      height="15"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.3"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M4 1.5h5.2l3.3 3.3v8.7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
+      <path d="M9 1.5V5h3.5" />
+      {#if item.isEditorMode}
+        <path d="M6.6 8.2L5.2 9.8l1.4 1.6M9.4 8.2l1.4 1.6-1.4 1.6" />
+      {:else if item.isMarkdown}
+        <path d="M6.6 7.8l-.5 4.4M8.9 7.8l-.5 4.4M5.3 9.3h4.6M5 10.9h4.6" />
+      {:else}
+        <path d="M5.5 8.5h5M5.5 11h3.5" />
+      {/if}
     </svg>
   {/if}
   {#if isRenaming}
@@ -246,7 +245,7 @@
     gap: 0.35rem;
     padding: 0.22rem 0.4rem;
     font-size: 0.78rem;
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
@@ -261,8 +260,11 @@
     background: var(--panel-2);
   }
 
+  /* The open note: the palette's selection color behind normal text -
+     not the accent, which the note icons already use, so the row doesn't
+     turn into a block of pink. */
   .row.selected {
-    background: var(--panel-2);
+    background: var(--selection, var(--panel-2));
   }
 
   .row.cut {
@@ -313,20 +315,22 @@
   }
 
   .folder-icon {
-    color: #e8a33d;
+    color: var(--folder, #e8a33d);
   }
 
+  /* Colored per kind, from the palette (palettes.ts): plain notes,
+     Markdown and Editor-mode (code) notes - the glyph inside tells them
+     apart too. */
   .note-icon {
-    color: var(--muted);
-    opacity: 0.85;
+    color: var(--note, var(--muted));
   }
 
   .md-icon {
     color: var(--md-color);
   }
 
-  .editor-icon {
-    color: var(--accent);
+  .code-icon {
+    color: var(--code, var(--accent));
   }
 
   .label {
@@ -339,7 +343,7 @@
     font-size: 0.65rem;
     color: var(--accent-soft, var(--muted));
     border: 1px solid var(--border);
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     padding: 0.05rem 0.35rem;
   }
 
@@ -358,7 +362,7 @@
     background: var(--panel);
     color: inherit;
     border: 1px solid var(--accent);
-    border-radius: 0.2rem;
+    border-radius: var(--radius);
     padding: 0 0.2rem;
   }
 </style>

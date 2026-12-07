@@ -134,8 +134,7 @@
     justify-content: space-between;
     flex-shrink: 0;
     height: 28px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
+    background: var(--sidebar, var(--panel));
     user-select: none;
   }
 

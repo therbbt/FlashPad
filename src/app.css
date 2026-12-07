@@ -1,6 +1,10 @@
 :root {
   color-scheme: dark;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Monospace throughout, the same stack Editor mode's code view uses, so
+     the chrome and the notes read as one surface - the way Omarchy's
+     launcher and Hop do. On Linux the stack falls through to the generic
+     `monospace`, i.e. whatever font Omarchy (fontconfig) is set to. */
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -20,6 +24,11 @@
   --accent: #5b9bd5;
   --accent-soft: rgba(91, 155, 213, 0.16);
   --md-color: #a78bfa;
+  --folder: #e8a33d;
+  /* Square, like Hyprland's tiles and Omarchy's launcher. Only the floating
+     window's own outer corners stay rounded (App.svelte's .app-shell). */
+  --radius: 0px;
+  --window-radius: 0.6rem;
 }
 
 * { box-sizing: border-box; }
@@ -28,5 +37,33 @@ html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; }
    desktop through it instead of a solid rectangle - the actual app
    background lives on .app-shell itself, inset from the true window edges. */
 body { background: transparent; color: var(--text, #f5f7fb); }
-textarea, input, button { font: inherit; }
+textarea, input, button, select { font: inherit; }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 button { cursor: pointer; }
+
+/* Every dialog takes the command palette's look - itself modeled on
+   Omarchy's launcher, same as Hop - so they read as one system: a 2px
+   border instead of a drop shadow, on a half-dimmed backdrop. */
+.overlay {
+  background: color-mix(in srgb, var(--bg) 55%, transparent) !important;
+}
+[role='dialog'],
+[role='alertdialog'] {
+  background: var(--bg) !important;
+  border: 2px solid var(--muted) !important;
+  box-shadow: none !important;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}

@@ -35,8 +35,8 @@
     max-width: min(320px, calc(100vw - 1.5rem));
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.55rem 0.6rem;
   }
 
@@ -97,7 +97,7 @@
     width: 1.3rem;
     height: 1.3rem;
     border: none;
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: transparent;
     color: var(--muted);
     padding: 0;
