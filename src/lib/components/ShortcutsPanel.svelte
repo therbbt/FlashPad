@@ -1,72 +1,46 @@
 <script lang="ts">
+  import { SHORTCUTS, type ShortcutGroup } from '../shortcuts';
+
   export let hotkey: string;
   export let onClose: () => void;
 
   let panelEl: HTMLDivElement;
 
+  // Hotkeys come from shortcuts.ts, the same list the key handler and the
+  // command palette use; the rows below them are things that aren't app
+  // hotkeys (mouse actions, keys inside the tree or an editor), so they're
+  // listed here directly.
+  const EXTRA_ROWS: Partial<Record<ShortcutGroup, [string, string][]>> = {
+    'Insert in note': [['Alt+C', 'Wrap the selection in inline code (or start typing code with nothing selected)']],
+    Links: [
+      ['Click a link (locked note)', 'Open it'],
+      ['Ctrl+Click a link (unlocked note)', 'Open it - a plain click just places the caret'],
+      ['Right-click a link', 'Open link / Copy link address'],
+    ],
+    'Editor mode': [['Ctrl/Cmd+F', 'Open search / replace']],
+    Navigation: [
+      ['Enter', 'Open the focused note, toggling its subnotes if it has any'],
+      ['↑ / ↓', 'Move through the tree or search results'],
+      ['← / →', "Collapse / expand the focused note's subnotes"],
+    ],
+  };
+
+  const GROUP_ORDER: ShortcutGroup[] = ['General', 'Notes', 'Insert in note', 'Links', 'Database', 'Editor mode', 'Navigation'];
+
   $: shortcutGroups = [
-    {
-      label: 'General',
+    ...GROUP_ORDER.map((label) => ({
+      label,
       items: [
-        [hotkey, 'Open / restore FlashPad from anywhere'],
-        ['Esc', 'Hide the window (still running in the tray)'],
-      ] as [string, string][],
-    },
-    {
-      label: 'Notes',
-      items: [
-        ['Alt+N', 'Create a new note'],
-        ['Alt+L', 'Lock / unlock the current note'],
-        ['Alt+D', 'Delete the current note (and its subnotes)'],
-        ['Alt+M', 'Toggle Markdown view'],
-        ['Alt+E', 'Toggle Editor mode (syntax highlighting, search/replace, language detection)'],
-        ['Alt+V', 'Toggle split view (a second note pane side by side)'],
-        ['Alt+↑ / Alt+↓', 'Move the current note up/down among its siblings'],
-        ['Alt+→', 'Nest the current note under its previous sibling'],
-        ['Alt+←', "Move the current note out to its parent's level"],
-      ] as [string, string][],
-    },
-    {
-      label: 'Insert in note',
-      items: [
-        ['Alt+1', 'Insert a divider line'],
-        ['Alt+2', 'Insert a timestamp'],
-        ['Alt+3', 'Insert a dateline'],
-        ['Alt+C', 'Wrap the selection in inline code (or start typing code with nothing selected)'],
-      ] as [string, string][],
-    },
-    {
-      label: 'Links',
-      items: [
-        ['Alt+O', 'Open the link under the caret (Markdown view)'],
-        ['Click a link (locked note)', 'Open it'],
-        ['Ctrl+Click a link (unlocked note)', 'Open it - a plain click just places the caret'],
-        ['Right-click a link', 'Open link / Copy link address'],
-      ] as [string, string][],
-    },
-    {
-      label: 'Database',
-      items: [
-        ['Alt+B', 'Switch to the next database'],
-      ] as [string, string][],
-    },
-    {
-      label: 'Editor mode',
-      items: [
-        ['Alt+F', 'Format the current selection, or the whole note if nothing is selected'],
-        ['Alt+R', 'Toggle the line-number gutter'],
-        ['Ctrl/Cmd+F', 'Open search / replace'],
-      ] as [string, string][],
-    },
-    {
-      label: 'Navigation',
-      items: [
-        ['Alt+T', 'Toggle focus between the editor and the notes menu'],
-        ['Enter', "Open the focused note, toggling its subnotes if it has any"],
-        ['↑ / ↓', 'Move through the tree or search results'],
-        ['← / →', "Collapse / expand the focused note's subnotes"],
-      ] as [string, string][],
-    },
+        ...(label === 'General'
+          ? ([
+              [hotkey, 'Open / restore FlashPad from anywhere'],
+              ['Esc', 'Hide the window (still running in the tray)'],
+            ] as [string, string][])
+          : []),
+        ...SHORTCUTS.filter((s) => s.group === label).map((s): [string, string] => [s.keys, s.label]),
+        ...(EXTRA_ROWS[label] ?? []),
+      ],
+    })),
     {
       label: 'Mouse & renaming',
       items: [
@@ -135,13 +109,13 @@
   }
 
   .panel {
-    width: min(460px, 92vw);
+    width: min(620px, 92vw);
     max-height: 85vh;
     overflow: auto;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.85rem 1rem;
   }
 
@@ -164,7 +138,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--muted);
     padding: 0;
@@ -220,7 +194,7 @@
     font-size: 0.78rem;
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     padding: 0.2rem 0.45rem;
   }
 </style>
