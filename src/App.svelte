@@ -1810,7 +1810,9 @@
 
   .sidebar {
     flex-shrink: 0;
-    padding: 0.75rem;
+    /* No bottom padding: .sidebar-bottom is footer-height tall and ends at
+       the window's edge, lining up with the footer beside it. */
+    padding: 0.75rem 0.75rem 0;
     background: var(--sidebar, var(--panel));
     display: flex;
     flex-direction: column;
@@ -1823,7 +1825,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.4rem;
-    padding-top: 0.4rem;
+    height: var(--footer-height);
+    flex-shrink: 0;
   }
 
   .db-indicator {

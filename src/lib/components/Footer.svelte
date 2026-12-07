@@ -116,9 +116,9 @@
     /* Fixed, not sized by content: the search input's height plus the
        footer's own padding, so the keyboard-first layout - which leaves
        the search box out - is exactly as tall and the status text doesn't
-       shift when the notes list is toggled. */
-    --footer-control-height: calc(0.8rem * 1.25 + 0.7rem + 2px);
-    height: calc(var(--footer-control-height) + 1rem);
+       shift when the notes list is toggled. --footer-height lives in
+       app.css, shared with the sidebar's bottom row. */
+    height: var(--footer-height);
     flex-shrink: 0;
     font-size: 0.8rem;
     color: var(--muted);
