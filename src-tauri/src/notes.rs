@@ -29,7 +29,7 @@ pub struct Note {
     pub is_editor_mode: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteInput {
     pub title: Option<String>,
@@ -119,7 +119,7 @@ fn now_iso() -> String {
     chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
-fn find_note(conn: &rusqlite::Connection, id: i64) -> Result<Note, String> {
+pub(crate) fn find_note(conn: &rusqlite::Connection, id: i64) -> Result<Note, String> {
     conn.query_row(
         &format!("SELECT {SELECT_COLUMNS} FROM notes WHERE id = ?1"),
         params![id],
@@ -156,6 +156,12 @@ pub fn list_notes(db: State<DbState>) -> Result<Vec<Note>, String> {
 pub fn create_note(db: State<DbState>, note: NoteInput) -> Result<Note, String> {
     let guard = db.0.lock().map_err(|e| e.to_string())?;
     let conn = guard.as_ref().ok_or("No database is currently available")?;
+    insert_note(conn, note)
+}
+
+/// The body of `create_note`, against an already-open connection, so the
+/// local HTTP API (api.rs) creates notes exactly the way the UI does.
+pub(crate) fn insert_note(conn: &Connection, note: NoteInput) -> Result<Note, String> {
     let now = now_iso();
     let title = note.title.unwrap_or_else(|| "Untitled".to_string());
     let content = note.content.unwrap_or_default();

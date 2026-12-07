@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod api;
 mod backup;
 mod db;
 mod images;
@@ -362,6 +363,11 @@ fn main() {
             backup::export_database,
             backup::export_note_text,
             backup::import_database,
+            api::get_api_settings,
+            api::set_api_enabled,
+            api::set_api_port,
+            api::regenerate_api_token,
+            api::set_cloud_backend_active,
         ])
         .setup(|app| {
             let data_dir = app
@@ -389,6 +395,10 @@ fn main() {
             app.manage(profiles::ConfigState(Mutex::new(config)));
 
             scheduler::spawn(app.handle().clone());
+
+            // Off unless switched on in Settings; see api.rs.
+            let api_state = api::ApiState::init(app.handle(), &data_dir);
+            app.manage(api_state);
 
             // Non-fatal: the hotkey can be taken by another app, and on
             // Wayland compositors like Hyprland the XWayland grab never sees
