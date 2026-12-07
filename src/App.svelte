@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
+  import { listen } from '@tauri-apps/api/event';
+  import { API_NOTE_CREATED_EVENT, type ApiNoteCreated } from './lib/services/apiService';
   import type { NoteRecord } from './lib/services/notesService';
   import { SettingsService, type FlashPadSettings, type KeyboardLayoutMode, type NoteNamingMode } from './lib/services/settingsService';
   import { DEFAULT_DARK_PALETTE_ID, DEFAULT_LIGHT_PALETTE_ID, PALETTES, applyPalette, getPalette } from './lib/theme/palettes';
@@ -439,6 +441,23 @@
   const handleNavigate = (id: number) => {
     const note = $notes.find((n) => n.id === id);
     if (note) selectNote(note, true);
+  };
+
+  // The API only writes to the local database, and refuses while a cloud
+  // notebook is open, so there's nothing to show in that case.
+  const handleApiNoteCreated = async (created: ApiNoteCreated) => {
+    if (notesStore.isCloudBackendActive()) return;
+    await notesStore.refreshNotes();
+    const note = $notes.find((n) => n.id === created.id);
+    if (!note) return;
+    if (created.show) {
+      if (note.parentId != null) {
+        const parentId = note.parentId;
+        expandedNotes.update((set) => (set.has(parentId) ? set : new Set(set).add(parentId)));
+      }
+      selectNote(note, true);
+    }
+    status.set(`Received "${note.title}"`);
   };
 
   // focusEditor defaults to false here: opening a note from the sidebar (click,
@@ -1393,12 +1412,20 @@
 
     void checkForAppUpdate();
 
+    // A note sent in through the local HTTP API (see docs/api.md) was
+    // written straight to the database in Rust - pick it up, and open it if
+    // the sender asked for that (Rust has already shown the window).
+    const apiListener = listen<ApiNoteCreated>(API_NOTE_CREATED_EVENT, ({ payload }) => {
+      void handleApiNoteCreated(payload);
+    }).catch(() => undefined);
+
     window.addEventListener('keydown', handleKeydown);
     window.addEventListener('keyup', handleKeyup);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('copy', normalizeCopiedNewlines);
     window.addEventListener('cut', normalizeCopiedNewlines);
     return () => {
+      void apiListener.then((unlisten) => unlisten?.());
       window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('keyup', handleKeyup);
       window.removeEventListener('blur', handleWindowBlur);

@@ -111,6 +111,11 @@ jot something down in a tree of notes, and hide it again.
   a local-only app. See [`supabase/README.md`](supabase/README.md) for
   setup. Local and cloud databases sit together in one list in
   Settings → All databases, and cross-database search covers both.
+- **Local API** (optional, off by default) — let other apps on your
+  computer send text in as new notes: a pull request description, a chat,
+  a script's output. Switch it on in Settings → General → Local API, then
+  use `scripts/flashpad-send` or any HTTP client. See
+  [`docs/api.md`](docs/api.md).
 - **Automatic updates** — checks GitHub Releases on startup and shows an
   unobtrusive notification (with changelog) when a new version is
   available. Nothing downloads until you confirm.
@@ -233,4 +238,6 @@ o.window("^[Ff]lashpad$", { float = true, center = true })
   - `src/lib/theme/` — palettes, Editor mode's code-editor color scheme, the network-config/command-line tokenizers, and the Markdown view's code-block/inline-code highlighting
   - `src/lib/shortcuts.ts` — every app hotkey in one table, shared by the key handler, the shortcuts sheet and the command palette
 - `src-tauri/` — Rust/Tauri backend and app configuration (local SQLite databases)
+- `docs/` — the local API reference ([`docs/api.md`](docs/api.md))
+- `scripts/flashpad-send` — sends text to FlashPad through the local API
 - `supabase/` — SQL schema, RLS policies, and setup docs for optional cloud notebooks

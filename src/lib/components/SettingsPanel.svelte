@@ -7,6 +7,9 @@
   import { HotkeyService } from '../services/hotkeyService';
   import { DatabaseService, type AppState } from '../services/databaseService';
   import { BackupService } from '../services/backupService';
+  import { ApiService, type ApiStatus } from '../services/apiService';
+  import { writeText as writeClipboardText } from '@tauri-apps/plugin-clipboard-manager';
+  import { openUrl } from '@tauri-apps/plugin-opener';
   import { PALETTES, getPalette, type Palette } from '../theme/palettes';
   import type { KeyboardLayoutMode, NoteNamingMode } from '../services/settingsService';
   import DatabaseManagerSection from './DatabaseManagerSection.svelte';
@@ -252,6 +255,52 @@
     }
   };
 
+  // Local HTTP API (src-tauri/src/api.rs, docs/api.md).
+  const apiService = new ApiService();
+  const API_DOCS_URL = 'https://github.com/therbbt/FlashPad/blob/main/docs/api.md';
+  let api: ApiStatus | null = null;
+  let apiPortInput = '';
+  let apiBusy = false;
+  let apiError = '';
+  let apiCopied = false;
+
+  $: apiPortValue = Number(apiPortInput);
+  $: canSaveApiPort =
+    api != null && Number.isInteger(apiPortValue) && apiPortValue >= 1024 && apiPortValue <= 65535 && apiPortValue !== api.port;
+
+  const applyApiStatus = (next: ApiStatus | null) => {
+    api = next;
+    if (next) apiPortInput = String(next.port);
+  };
+
+  const runApiAction = async (action: () => Promise<ApiStatus>) => {
+    apiBusy = true;
+    apiError = '';
+    try {
+      applyApiStatus(await action());
+    } catch (err) {
+      apiError = err instanceof Error ? err.message : String(err);
+    } finally {
+      apiBusy = false;
+    }
+  };
+
+  const copyApiToken = async () => {
+    if (!api) return;
+    try {
+      await writeClipboardText(api.token);
+      apiCopied = true;
+      setTimeout(() => (apiCopied = false), 1500);
+    } catch (err) {
+      apiError = err instanceof Error ? err.message : 'Failed to copy the token';
+    }
+  };
+
+  const regenerateApiToken = async () => {
+    const ok = await onRequestConfirm('Make a new API token? Anything using the current one stops working until you give it the new one.');
+    if (ok) await runApiAction(() => apiService.regenerateToken());
+  };
+
   const loadDatabaseSection = async () => {
     try {
       appState = await databaseService.getAppState();
@@ -373,6 +422,7 @@
   onMount(() => {
     parseHotkey(hotkey);
     void loadDatabaseSection();
+    void apiService.get().then(applyApiStatus).catch(() => {});
     void getVersion().then((v) => (appVersion = v));
     (async () => {
       try {
@@ -580,6 +630,66 @@
               <Segmented label="Week folders" value={weekFolders} onChange={onWeekFoldersChange} />
             </div>
           </section>
+
+          {#if api}
+            <section class="settings-group">
+              <h3 class="settings-group-title">Local API</h3>
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="setting-label">Accept notes from other apps</span>
+                  {#if api.enabled && api.running}
+                    <span class="setting-detail">Listening on http://127.0.0.1:{api.port}</span>
+                  {:else}
+                    <span class="setting-detail">
+                      Lets tools on this computer send text in as notes.
+                      <button type="button" class="link" on:click={() => void openUrl(API_DOCS_URL)}>How to use it</button>
+                    </span>
+                  {/if}
+                </div>
+                <Segmented
+                  label="Accept notes from other apps"
+                  value={api.enabled}
+                  disabled={apiBusy}
+                  onChange={(on) => void runApiAction(() => apiService.setEnabled(on))}
+                />
+              </div>
+              {#if api.enabled && api.error}
+                <p class="setting-message error">{api.error}</p>
+              {/if}
+              {#if api.enabled}
+                <div class="setting">
+                  <div class="setting-text">
+                    <span class="setting-label">Port</span>
+                  </div>
+                  <div class="setting-controls">
+                    <input class="setting-input port-input" type="text" inputmode="numeric" aria-label="API port" bind:value={apiPortInput} />
+                    <button class="btn" disabled={!canSaveApiPort || apiBusy} on:click={() => void runApiAction(() => apiService.setPort(apiPortValue))}>
+                      Save
+                    </button>
+                  </div>
+                </div>
+                <div class="setting">
+                  <div class="setting-text">
+                    <span class="setting-label">Token</span>
+                    <span class="setting-detail">{api.token.slice(0, 6)}…{api.token.slice(-4)}</span>
+                  </div>
+                  <div class="setting-controls">
+                    <button class="btn" on:click={copyApiToken}>{apiCopied ? 'Copied' : 'Copy'}</button>
+                    <button class="btn" disabled={apiBusy} on:click={regenerateApiToken}>New token</button>
+                  </div>
+                </div>
+                <div class="setting">
+                  <div class="setting-text">
+                    <span class="setting-label">Documentation</span>
+                  </div>
+                  <button class="btn" on:click={() => void openUrl(API_DOCS_URL)}>Open</button>
+                </div>
+              {/if}
+              {#if apiError}
+                <p class="setting-message error">{apiError}</p>
+              {/if}
+            </section>
+          {/if}
         </div>
       {:else if tab === 'updates'}
         <div class="pane general">
@@ -951,6 +1061,24 @@
   .mod.active {
     background: var(--panel-2);
     color: var(--accent);
+  }
+
+  .port-input {
+    width: 4.5rem;
+    text-align: center;
+  }
+
+  .link {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .link:hover {
+    text-decoration: underline;
   }
 
   .key-input {

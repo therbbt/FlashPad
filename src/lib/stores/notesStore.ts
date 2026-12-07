@@ -5,6 +5,7 @@ import type { TreeItem } from '../components/TreeNode.svelte';
 import type { ContextMenuItem } from '../components/ContextMenu.svelte';
 import { status } from './statusStore';
 import { WEEK_FOLDER_TITLE, weekFolderTitle } from '../utils/isoWeek';
+import { reportCloudBackendActive } from '../services/apiService';
 
 // The local Tauri/SQLite backend, kept as its own reference (not just the
 // initial value of activeBackend below) because importFlashNoteFolder is
@@ -20,6 +21,7 @@ let activeBackend: NotesBackend = localNotesService;
 // needing to know which one is live.
 export function setActiveNotesBackend(backend: NotesBackend): void {
   activeBackend = backend;
+  reportCloudBackendActive(backend !== localNotesService);
 }
 
 // Convenience for switching back to the local backend, so App.svelte never
@@ -29,6 +31,7 @@ export function setActiveNotesBackend(backend: NotesBackend): void {
 // per switch.
 export function useLocalNotesBackend(): void {
   activeBackend = localNotesService;
+  reportCloudBackendActive(false);
 }
 
 export function isCloudBackendActive(): boolean {
