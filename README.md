@@ -192,15 +192,24 @@ npm run tauri build
 
 ### Arch / Hyprland (e.g. Omarchy)
 
-There's no Arch package yet, so build and install for your user with:
+Download the `.AppImage` from the latest release and put it on your `PATH`:
+
+```bash
+sudo pacman -S --needed fuse2   # AppImages need FUSE 2 to run
+install -Dm755 FlashPad_*.AppImage ~/.local/bin/flashpad
+```
+
+The in-app updater keeps the AppImage up to date by replacing that file.
+
+Or build from source and install for your user with:
 
 ```bash
 sudo pacman -S --needed base-devel webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator
 ./scripts/install-linux-local.sh   # installs to ~/.local; re-run to update
 ```
 
-The in-app updater can't update this install (on Linux it only replaces
-AppImages), so re-run the script to update.
+The in-app updater can't update a source install, so re-run the script to
+update.
 
 Hyprland doesn't let apps grab global hotkeys, so bind the hotkey in your
 Hyprland config to run `flashpad --toggle`, which shows or hides the running
