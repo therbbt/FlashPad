@@ -58,7 +58,7 @@
   // reactivation fails), so App.svelte needs the AppState itself to decide
   // whether to show the notes view or the startup-error view.
   export let onReloaded: (state: AppState) => Promise<void>;
-  export let initialTab: 'general' | 'database' | 'plugins' = 'general';
+  export let initialTab: 'general' | 'database' | 'plugins' | 'updates' = 'general';
 
   const autostartService = new AutostartService();
   const hotkeyService = new HotkeyService();
@@ -75,6 +75,7 @@
     tab !== 'general' &&
     tab !== 'database' &&
     tab !== 'plugins' &&
+    tab !== 'updates' &&
     !$pluginSettingsPanels.some((panel) => panel.pluginId === tab)
   ) {
     tab = 'plugins';
@@ -424,6 +425,13 @@
         </svg>
         Plugins
       </button>
+      <button class="tab" class:active={tab === 'updates'} on:click={() => (tab = 'updates')}>
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 2v8.5M4.5 7 8 10.5 11.5 7" />
+          <path d="M2.5 11v2.5h11V11" />
+        </svg>
+        Updates
+      </button>
       {#each $pluginSettingsPanels as panel (panel.pluginId)}
         <button class="tab" class:active={tab === panel.pluginId} on:click={() => (tab = panel.pluginId)}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
@@ -442,7 +450,7 @@
         <!-- A box per group with its title inside, and every setting one row
              in it - label on the left, control on the right - all in one
              text size, so the tab reads as one clean list. -->
-        <div class="pane general">
+        <div class="pane general general-tab">
           <section class="settings-group">
             <h3 class="settings-group-title">Startup</h3>
             <div class="setting">
@@ -568,12 +576,13 @@
             <div class="setting">
               <div class="setting-text">
                 <span class="setting-label">Week folders</span>
-                <span class="setting-detail">New notes next to folders like v46 go in this week's folder</span>
               </div>
               <Segmented label="Week folders" value={weekFolders} onChange={onWeekFoldersChange} />
             </div>
           </section>
-
+        </div>
+      {:else if tab === 'updates'}
+        <div class="pane general">
           <section class="settings-group">
             <h3 class="settings-group-title">Updates</h3>
             <div class="setting">
@@ -826,6 +835,17 @@
 
   .pane.general {
     gap: 0.6rem;
+  }
+
+  /* The General tab gets more room around and inside its groups than the
+     other tabs. */
+  .pane.general-tab {
+    gap: 1rem;
+    padding: 0.25rem;
+  }
+
+  .general-tab .settings-group {
+    padding: 0.85rem 1rem 0.45rem;
   }
 
   .dropdown {
