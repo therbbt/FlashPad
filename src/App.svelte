@@ -163,6 +163,7 @@
   let secondaryIsEditorModeActive = false;
   let vimModeEnabled = false;
   let noteNamingMode: NoteNamingMode = 'dateTime';
+  let weekFoldersEnabled = false;
   let enabledPluginIds: string[] = [];
   let primaryPaneRef: NotePane | undefined;
   let secondaryPaneRef: NotePane | undefined;
@@ -539,14 +540,18 @@
 
   // ---------- creation ----------
 
-  const createNoteIn = async (parentId: number | null) => {
+  // `followWeekFolders` is for plain "New note" (which lands wherever you
+  // are): it may be redirected into the current week's folder. "New
+  // subnote" names its parent explicitly, so it's left alone.
+  const createNoteIn = async (parentId: number | null, followWeekFolders = false) => {
     const defaultTitle =
       noteNamingMode === 'dateTime'
         ? formatLocalTimestamp(new Date())
         : noteNamingMode === 'date'
           ? formatLocalDate(new Date())
           : 'Untitled';
-    selectNote(await notesStore.createNoteIn(parentId, defaultTitle));
+    const target = followWeekFolders && weekFoldersEnabled ? await notesStore.resolveWeekFolder(parentId) : parentId;
+    selectNote(await notesStore.createNoteIn(target, defaultTitle));
   };
 
   // Triggered from Settings, which shows its own inline "Importing…"/result
@@ -662,7 +667,7 @@
       x: event.clientX,
       y: event.clientY,
       items: [
-        { label: 'New note', action: () => void createNoteIn($activeParentId) },
+        { label: 'New note', action: () => void createNoteIn($activeParentId, true) },
         { label: 'Paste', disabled: $clipboard == null, action: () => void notesStore.pasteNote($activeParentId) },
         { label: '', separator: true },
         { label: 'Refresh', action: () => void notesStore.refreshAll() },
@@ -817,6 +822,11 @@
     void settingsService.saveNoteNamingMode(mode);
   };
 
+  const setWeekFolders = (enabled: boolean) => {
+    weekFoldersEnabled = enabled;
+    void settingsService.saveWeekFolders(enabled);
+  };
+
   const setKeyboardLayout = (mode: KeyboardLayoutMode) => {
     keyboardLayout = mode;
     void settingsService.saveKeyboardLayout(mode);
@@ -899,7 +909,7 @@
       x: rect.left,
       y: rect.bottom + 4,
       items: [
-        { label: 'New note', action: () => void createNoteIn($activeParentId) },
+        { label: 'New note', action: () => void createNoteIn($activeParentId, true) },
         { label: 'New subnote', disabled: $selectedId == null, action: () => {
             if ($selectedId != null) void createNoteIn($selectedId);
           } },
@@ -962,7 +972,7 @@
     palette: () => openPalette(),
     settings: openSettings,
     shortcuts: () => (shortcutsOpen = true),
-    newNote: () => void createNoteIn($activeParentId),
+    newNote: () => void createNoteIn($activeParentId, true),
     toggleLock: () => {
       if (focusedNoteId != null) void notesStore.toggleLock(focusedNoteId);
     },
@@ -1277,6 +1287,7 @@
       dismissedUpdateVersion = settings.dismissedUpdateVersion;
       vimModeEnabled = settings.vimMode;
       noteNamingMode = settings.noteNamingMode;
+      weekFoldersEnabled = settings.weekFolders;
       keyboardLayout = settings.keyboardLayout;
       document.documentElement.dataset.theme = theme;
       applyActivePalette();
@@ -1591,6 +1602,8 @@
     onVimModeChange={setVimMode}
     {noteNamingMode}
     onNoteNamingModeChange={setNoteNamingMode}
+    weekFolders={weekFoldersEnabled}
+    onWeekFoldersChange={setWeekFolders}
     {keyboardLayout}
     onKeyboardLayoutChange={setKeyboardLayout}
     {enabledPluginIds}

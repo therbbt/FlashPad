@@ -31,6 +31,10 @@ export interface FlashPadSettings {
   // on under a tiling compositor (Hyprland), where the window is placed
   // and driven from the keyboard anyway.
   keyboardLayout: KeyboardLayoutMode;
+  // New notes made next to week folders ("v46" etc.) go into the folder for
+  // the current ISO (Swedish) week, created if missing. Off by default so
+  // unrelated "vNN" notes never start catching new notes by surprise.
+  weekFolders: boolean;
 }
 
 const STORAGE_KEY = 'flashpad.settings';
@@ -44,6 +48,7 @@ const DEFAULTS: FlashPadSettings = {
   noteNamingMode: 'dateTime',
   enabledPlugins: [],
   keyboardLayout: 'auto',
+  weekFolders: false,
 };
 
 export class SettingsService {
@@ -67,6 +72,7 @@ export class SettingsService {
       noteNamingMode: migratedNamingMode ?? DEFAULTS.noteNamingMode,
       enabledPlugins: parsed.enabledPlugins ?? DEFAULTS.enabledPlugins,
       keyboardLayout: parsed.keyboardLayout ?? DEFAULTS.keyboardLayout,
+      weekFolders: parsed.weekFolders ?? DEFAULTS.weekFolders,
     };
     return this.cached;
   }
@@ -113,5 +119,9 @@ export class SettingsService {
 
   async saveKeyboardLayout(keyboardLayout: KeyboardLayoutMode): Promise<void> {
     await this.save({ keyboardLayout });
+  }
+
+  async saveWeekFolders(weekFolders: boolean): Promise<void> {
+    await this.save({ weekFolders });
   }
 }
