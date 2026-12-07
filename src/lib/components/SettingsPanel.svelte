@@ -576,7 +576,6 @@
             <div class="setting">
               <div class="setting-text">
                 <span class="setting-label">Week folders</span>
-                <span class="setting-detail">New notes next to folders like v46 go in this week's folder</span>
               </div>
               <Segmented label="Week folders" value={weekFolders} onChange={onWeekFoldersChange} />
             </div>
