@@ -336,6 +336,13 @@
     else void switchToCloudNotebook(next.id);
   };
 
+  // The database name in the sidebar, and in the footer when the sidebar is
+  // hidden (keyboard-first layout), opens the Database settings tab.
+  const openDatabaseSettings = () => {
+    settingsInitialTab = 'database';
+    settingsOpen = true;
+  };
+
   const switchToDatabase = async (id: number) => {
     notesStore.useLocalNotesBackend();
     activeCloudNotebookId.set(null);
@@ -1487,10 +1494,7 @@
         <button
           class="db-indicator"
           type="button"
-          on:click={() => {
-            settingsInitialTab = 'database';
-            settingsOpen = true;
-          }}
+          on:click={openDatabaseSettings}
           aria-label="Current database - open database settings"
           title="Switch databases with Alt+B"
         >
@@ -1566,6 +1570,7 @@
       showSearch={sidebarVisible}
       databaseName={$activeDatabaseName}
       noteParentPath={focusedNoteParentPath}
+      onDatabaseClick={openDatabaseSettings}
       {isSearching}
       searchResultsCount={searchResults.length}
       {searchMatchIndex}
@@ -1805,7 +1810,9 @@
 
   .sidebar {
     flex-shrink: 0;
-    padding: 0.75rem;
+    /* No bottom padding: .sidebar-bottom is footer-height tall and ends at
+       the window's edge, lining up with the footer beside it. */
+    padding: 0.75rem 0.75rem 0;
     background: var(--sidebar, var(--panel));
     display: flex;
     flex-direction: column;
@@ -1818,7 +1825,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.4rem;
-    padding-top: 0.4rem;
+    height: var(--footer-height);
+    flex-shrink: 0;
   }
 
   .db-indicator {

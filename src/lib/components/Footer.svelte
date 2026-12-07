@@ -19,6 +19,9 @@
   // the database name and the note's place in the tree otherwise live.
   export let databaseName: string | null = null;
   export let noteParentPath: string | null = null;
+  // Clicking the database name does the same as the sidebar's database
+  // indicator: opens database settings to switch databases.
+  export let onDatabaseClick: () => void = () => {};
 </script>
 
 <footer class="footer" on:contextmenu|preventDefault>
@@ -76,14 +79,20 @@
   {:else}
     <div class="location">
       {#if databaseName}
-        <span class="location-db" title="Switch databases with Alt+B">
+        <button
+          class="location-db"
+          type="button"
+          on:click={onDatabaseClick}
+          aria-label="Current database - open database settings"
+          title="Switch databases with Alt+B"
+        >
           <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
             <ellipse cx="8" cy="3.5" rx="5.5" ry="2" />
             <path d="M2.5 3.5V8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2V3.5" />
             <path d="M2.5 8v4.5c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2V8" />
           </svg>
           <span>{databaseName}</span>
-        </span>
+        </button>
       {/if}
       {#if noteParentPath}
         <span class="location-path" title={noteParentPath}>{noteParentPath}</span>
@@ -107,9 +116,9 @@
     /* Fixed, not sized by content: the search input's height plus the
        footer's own padding, so the keyboard-first layout - which leaves
        the search box out - is exactly as tall and the status text doesn't
-       shift when the notes list is toggled. */
-    --footer-control-height: calc(0.8rem * 1.25 + 0.7rem + 2px);
-    height: calc(var(--footer-control-height) + 1rem);
+       shift when the notes list is toggled. --footer-height lives in
+       app.css, shared with the sidebar's bottom row. */
+    height: var(--footer-height);
     flex-shrink: 0;
     font-size: 0.8rem;
     color: var(--muted);
@@ -175,6 +184,16 @@
     align-items: center;
     gap: 0.3rem;
     flex-shrink: 0;
+    border: none;
+    background: none;
+    padding: 0;
+    color: inherit;
+    font-size: inherit;
+    cursor: pointer;
+  }
+
+  .location-db:hover {
+    color: var(--text);
   }
 
   .location-path {

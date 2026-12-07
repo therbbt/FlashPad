@@ -29,6 +29,12 @@
      window's own outer corners stay rounded (App.svelte's .app-shell). */
   --radius: 0px;
   --window-radius: 0.6rem;
+  /* The footer's height: its search input plus padding. The sidebar's
+     bottom row (database name, theme toggle) uses it too, so the database
+     name sits at the same height whether it's shown in the sidebar or, with
+     the sidebar hidden (Alt+H), in the footer. */
+  --footer-control-height: calc(0.8rem * 1.25 + 0.7rem + 2px);
+  --footer-height: calc(var(--footer-control-height) + 1rem);
 }
 
 * { box-sizing: border-box; }
