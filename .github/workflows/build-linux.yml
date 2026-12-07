@@ -70,19 +70,21 @@ jobs:
             src-tauri/target/release/bundle/rpm/*.rpm
           if-no-files-found: error
 
-  build-arch:
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
+  build-appimage:
+    # AppImage runs on any distro (Arch included) and is the one Linux
+    # format the in-app updater can replace. It's built on a plain Ubuntu
+    # runner, not in the Fedora container above, because linuxdeploy needs
+    # FUSE/executable /tmp that the container doesn't allow. 22.04 is
+    # deliberate: an AppImage only runs on distros with a glibc at least as
+    # new as the one it was built against, so build on an older base.
+    runs-on: ubuntu-22.04
     steps:
-      # Same idea as the Fedora job above, but in an Arch container, so the
-      # binary links against Arch's own webkit2gtk-4.1/gtk3 and the package
-      # is built with the real makepkg.
       - name: Install system dependencies
         run: |
-          pacman -Syu --noconfirm --needed \
-            base-devel git curl file \
-            webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file libxdo-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 
       - uses: actions/checkout@v4
 
@@ -96,24 +98,17 @@ jobs:
         run: npm install
 
       - name: Build FlashPad
-        # --no-bundle: the Arch package is made by makepkg below, so Tauri
-        # only needs to produce the binary (and doesn't sign anything).
+        # Same signing/Supabase secrets as the Fedora job - see there.
         env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run tauri build -- --no-bundle
+        run: npm run tauri build -- --bundles appimage
 
-      - name: Package with makepkg
-        # makepkg refuses to run as root, so hand the tree to a throwaway
-        # user for this step.
-        run: |
-          useradd -m builder
-          chown -R builder "$GITHUB_WORKSPACE"
-          su builder -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --nodeps"
-
-      - name: Upload package
+      - name: Upload AppImage
         uses: actions/upload-artifact@v4
         with:
-          name: FlashPad-arch
-          path: packaging/arch/*.pkg.tar.zst
+          name: FlashPad-appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error

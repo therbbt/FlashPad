@@ -192,26 +192,24 @@ npm run tauri build
 
 ### Arch / Hyprland (e.g. Omarchy)
 
-Each release has an Arch package (`flashpad-<version>-1-x86_64.pkg.tar.zst`).
-Install it with:
+Download the `.AppImage` from the latest release and put it on your `PATH`:
 
 ```bash
-sudo pacman -U flashpad-*.pkg.tar.zst
+sudo pacman -S --needed fuse2   # AppImages need FUSE 2 to run
+install -Dm755 FlashPad_*.AppImage ~/.local/bin/flashpad
 ```
 
-Or build the package from source:
+The in-app updater keeps the AppImage up to date by replacing that file.
+
+Or build from source and install for your user with:
 
 ```bash
 sudo pacman -S --needed base-devel webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator
-npm install && npm run tauri build -- --no-bundle
-cd packaging/arch && makepkg -si
+./scripts/install-linux-local.sh   # installs to ~/.local; re-run to update
 ```
 
-Or, without pacman, install for your user only with
-`./scripts/install-linux-local.sh` (installs to `~/.local`).
-
-The in-app updater can't update any of these (on Linux it only replaces
-AppImages), so install the newer package, or re-run the script, to update.
+The in-app updater can't update a source install, so re-run the script to
+update.
 
 Hyprland doesn't let apps grab global hotkeys, so bind the hotkey in your
 Hyprland config to run `flashpad --toggle`, which shows or hides the running
@@ -219,7 +217,7 @@ instance. Also make the window float. On Omarchy:
 
 ```lua
 -- ~/.config/hypr/bindings.lua
-o.bind("ALT + S", "FlashPad", "flashpad --toggle")  -- or ~/.local/bin/flashpad with the script
+o.bind("ALT + S", "FlashPad", "~/.local/bin/flashpad --toggle")
 
 -- ~/.config/hypr/hyprland.lua
 o.window("^[Ff]lashpad$", { float = true, center = true })

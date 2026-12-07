@@ -3,10 +3,12 @@ name: Release
 # Triggered by pushing a version tag (e.g. bump the version in package.json
 # AND src-tauri/tauri.conf.json, commit, then `git tag v1.2.0 && git push
 # origin v1.2.0`) - builds signed installers for Windows and Linux and
-# publishes them as a draft GitHub Release. The release is created as a
-# draft deliberately: review/edit the release notes and hit "Publish"
-# yourself once you're happy with it - the in-app updater only ever sees
-# published (non-draft) releases, so nothing reaches users until you do.
+# publishes them as a draft GitHub Release (Windows .msi/.exe; Linux
+# .deb/.rpm, plus an AppImage that also covers Arch and other distros).
+# The release is created as a draft deliberately: review/edit the release
+# notes and hit "Publish" yourself once you're happy with it - the in-app
+# updater only ever sees published (non-draft) releases, so nothing reaches
+# users until you do.
 #
 # check-version runs first and fails fast if the pushed tag doesn't match
 # the version in both package.json and tauri.conf.json - catches a forgotten
@@ -160,20 +162,22 @@ jobs:
           generateReleaseNotes: true
           args: --bundles deb,rpm
 
-  release-arch:
-    # Waits for release-linux so the draft release tauri-action creates
-    # already exists to upload into.
-    needs: release-linux
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
+  release-appimage:
+    # Runs after the other two rather than alongside them: tauri-action
+    # downloads latest.json, adds its platform and re-uploads it, so jobs
+    # running at the same time can overwrite each other's entries - and the
+    # AppImage entry is what Linux users' in-app updater reads.
+    needs: [release-windows, release-linux]
+    # See build-appimage in build-linux.yml for why Ubuntu 22.04 and not the
+    # Fedora container.
+    runs-on: ubuntu-22.04
     steps:
-      # Same steps as build-arch in build-linux.yml - see there for why.
       - name: Install system dependencies
         run: |
-          pacman -Syu --noconfirm --needed \
-            base-devel git curl file github-cli \
-            webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file libxdo-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 
       - uses: actions/checkout@v4
 
@@ -186,24 +190,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Build FlashPad
+      - uses: tauri-apps/tauri-action@v0
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run tauri build -- --no-bundle
-
-      - name: Package with makepkg
-        run: |
-          useradd -m builder
-          chown -R builder "$GITHUB_WORKSPACE"
-          su builder -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --nodeps"
-
-      - name: Upload to the draft release
-        # Not part of latest.json: the in-app updater can't replace a
-        # pacman-installed app, so Arch users update by installing the
-        # newer package.
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "${{ github.ref_name }}" packaging/arch/*.pkg.tar.zst \
-            --repo "${{ github.repository }}" --clobber
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'FlashPad ${{ github.ref_name }}'
+          releaseDraft: true
+          generateReleaseNotes: true
+          args: --bundles appimage
