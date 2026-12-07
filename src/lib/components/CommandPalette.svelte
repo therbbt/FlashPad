@@ -157,7 +157,7 @@
 
 <style>
   /* Styled after Omarchy's own launcher, same as Hop's palette: square
-     corners like Hyprland's tiles, a 2px border, a half-dimmed backdrop,
+     corners like Hyprland's tiles, a thin border, a half-dimmed backdrop,
      monospace text, roomy rows, and the selected row marked by a faint
      wash plus accent-colored text rather than a solid block. */
   .overlay {
@@ -177,7 +177,9 @@
     gap: 8px;
     padding: 12px;
     background: var(--bg);
-    border: 2px solid var(--muted);
+    /* !important to beat app.css's shared 2px dialog border, which reads
+       as too heavy around the palette - same as the settings panel. */
+    border: 1px solid var(--border) !important;
   }
 
   input {
