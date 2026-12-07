@@ -734,7 +734,9 @@
     display: flex;
     flex-direction: column;
     background: var(--panel);
-    border: 1px solid var(--border);
+    /* !important to beat app.css's shared 2px dialog border, which reads
+       as too heavy around a panel this size. */
+    border: 1px solid var(--border) !important;
     border-radius: var(--radius);
     box-shadow: none;
     overflow: hidden;
