@@ -2,6 +2,8 @@ import { DEFAULT_DARK_PALETTE_ID, DEFAULT_LIGHT_PALETTE_ID } from '../theme/pale
 
 export type NoteNamingMode = 'untitled' | 'dateTime' | 'date';
 
+export type KeyboardLayoutMode = 'auto' | 'on' | 'off';
+
 export interface FlashPadSettings {
   theme: 'dark' | 'light';
   lightPaletteId: string;
@@ -24,6 +26,11 @@ export interface FlashPadSettings {
   // here, off by default per plugin so installing one doesn't silently
   // turn it on.
   enabledPlugins: string[];
+  // Keyboard-first layout: no toolbar, notes list hidden until asked for,
+  // everything through hotkeys and the command palette. 'auto' turns it
+  // on under a tiling compositor (Hyprland), where the window is placed
+  // and driven from the keyboard anyway.
+  keyboardLayout: KeyboardLayoutMode;
 }
 
 const STORAGE_KEY = 'flashpad.settings';
@@ -36,6 +43,7 @@ const DEFAULTS: FlashPadSettings = {
   vimMode: false,
   noteNamingMode: 'dateTime',
   enabledPlugins: [],
+  keyboardLayout: 'auto',
 };
 
 export class SettingsService {
@@ -58,6 +66,7 @@ export class SettingsService {
       vimMode: parsed.vimMode ?? DEFAULTS.vimMode,
       noteNamingMode: migratedNamingMode ?? DEFAULTS.noteNamingMode,
       enabledPlugins: parsed.enabledPlugins ?? DEFAULTS.enabledPlugins,
+      keyboardLayout: parsed.keyboardLayout ?? DEFAULTS.keyboardLayout,
     };
     return this.cached;
   }
@@ -100,5 +109,9 @@ export class SettingsService {
 
   async saveEnabledPlugins(enabledPlugins: string[]): Promise<void> {
     await this.save({ enabledPlugins });
+  }
+
+  async saveKeyboardLayout(keyboardLayout: KeyboardLayoutMode): Promise<void> {
+    await this.save({ keyboardLayout });
   }
 }

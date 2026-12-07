@@ -79,8 +79,8 @@
     overflow: auto;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.75rem;
   }
 
@@ -103,7 +103,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--muted);
     padding: 0;
@@ -151,7 +151,7 @@
     font-size: 0.72rem;
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     padding: 0.15rem 0.4rem;
   }
 </style>

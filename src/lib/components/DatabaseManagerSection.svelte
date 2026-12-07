@@ -320,302 +320,191 @@
   };
 </script>
 
-{#if isCloudConfigured()}
-  <div class="auth-status">
-    {#if $user}
-      <span class="signed-in-as">Signed in as {$user.email}</span>
-      <button class="btn" on:click={doSignOut}>Sign out</button>
-    {:else}
-      <span class="signed-in-as">Sign in to sync notes and share a notebook with friends</span>
-    {/if}
-  </div>
-  {#if !$user}
-    <AuthPanel />
-  {/if}
-{/if}
-
+<!-- Rendered inside Settings' "Databases" group, so everything here is a
+     row in the shared settings layout (styles/settings.css): name on the
+     left, its actions on the right. -->
 {#if loading}
-  <p class="hint">Loading…</p>
+  <p class="setting-message">Loading…</p>
 {:else}
-  <ul class="db-list">
-    {#each databases as db (db.id)}
-      <li class="db-row" class:active={db.id === activeId && activeCloudNotebookId == null}>
-        <div class="row-main">
-          <div class="db-info">
-            {#if renamingId === db.id}
-              <input
-                class="rename-input"
-                bind:value={renameValue}
-                on:blur={() => commitRename(db.id)}
-                on:keydown={(e) => {
-                  if (e.key === 'Enter') commitRename(db.id);
-                  if (e.key === 'Escape') renamingId = null;
-                }}
-                autofocus
-              />
-            {:else}
-              <span class="db-name">{db.name}</span>
-              {#if db.id === activeId && activeCloudNotebookId == null}
-                <span class="badge">Active</span>
-              {/if}
-              <span class="db-path" title={db.path}>{db.path}</span>
-            {/if}
-          </div>
-          <div class="db-actions">
-            {#if db.id !== activeId || activeCloudNotebookId != null}
-              <button class="btn" disabled={switching} on:click={() => switchTo(db)}>Switch</button>
-            {/if}
-            <button class="btn" on:click={() => startRename(db)}>Rename</button>
-            {#if (db.id !== activeId || activeCloudNotebookId != null) && databases.length > 1}
-              <button class="btn danger" on:click={() => removeDatabase(db)}>Remove</button>
-            {/if}
-          </div>
+  {#each databases as db (db.id)}
+    <div class="setting">
+      <div class="setting-text">
+        {#if renamingId === db.id}
+          <input
+            class="setting-input"
+            bind:value={renameValue}
+            on:blur={() => commitRename(db.id)}
+            on:keydown={(e) => {
+              if (e.key === 'Enter') commitRename(db.id);
+              if (e.key === 'Escape') renamingId = null;
+            }}
+            autofocus
+          />
+        {:else}
+          <span class="setting-label" class:current={db.id === activeId && activeCloudNotebookId == null}>{db.name}</span>
+          <span class="setting-detail" title={db.path}>{db.path}</span>
+        {/if}
+      </div>
+      <div class="setting-controls">
+        {#if db.id !== activeId || activeCloudNotebookId != null}
+          <button class="btn" disabled={switching} on:click={() => switchTo(db)}>Switch</button>
+        {/if}
+        <button class="btn" on:click={() => startRename(db)}>Rename</button>
+        {#if (db.id !== activeId || activeCloudNotebookId != null) && databases.length > 1}
+          <button class="btn danger" on:click={() => removeDatabase(db)}>Remove</button>
+        {/if}
+      </div>
+    </div>
+  {/each}
+
+  {#each $notebooks as nb (nb.id)}
+    <div class="setting">
+      <div class="setting-text">
+        {#if cloudRenamingId === nb.id}
+          <input
+            class="setting-input"
+            bind:value={cloudRenameValue}
+            on:blur={() => commitCloudRename(nb.id)}
+            on:keydown={(e) => {
+              if (e.key === 'Enter') commitCloudRename(nb.id);
+              if (e.key === 'Escape') cloudRenamingId = null;
+            }}
+            autofocus
+          />
+        {:else}
+          <span class="setting-label" class:current={nb.id === activeCloudNotebookId}>{nb.name}</span>
+          <span class="setting-detail">Cloud · {nb.role}</span>
+        {/if}
+      </div>
+      <div class="setting-controls">
+        {#if nb.id !== activeCloudNotebookId}
+          <button class="btn" disabled={cloudSwitching} on:click={() => switchToCloud(nb)}>Switch</button>
+        {/if}
+        {#if nb.role === 'owner'}
+          <button class="btn" on:click={() => startCloudRename(nb)}>Rename</button>
+          <button class="btn" on:click={() => toggleSharing(nb)}>{sharingId === nb.id ? 'Close' : 'Share'}</button>
+          <button class="btn danger" on:click={() => deleteNotebook(nb)}>Delete</button>
+        {:else}
+          <button class="btn danger" on:click={() => leaveNotebook(nb)}>Leave</button>
+        {/if}
+      </div>
+    </div>
+
+    {#if sharingId === nb.id && nb.role === 'owner'}
+      <div class="setting-block">
+        <div class="setting-controls">
+          <button class="btn" disabled={shareBusy} on:click={() => generateInvite(nb.id)}>
+            {shareBusy ? 'Generating…' : 'Generate invite code'}
+          </button>
         </div>
-      </li>
-    {/each}
-
-    {#each $notebooks as nb (nb.id)}
-      <li class="db-row" class:active={nb.id === activeCloudNotebookId}>
-        <div class="row-main">
-          <div class="db-info">
-            {#if cloudRenamingId === nb.id}
-              <input
-                class="rename-input"
-                bind:value={cloudRenameValue}
-                on:blur={() => commitCloudRename(nb.id)}
-                on:keydown={(e) => {
-                  if (e.key === 'Enter') commitCloudRename(nb.id);
-                  if (e.key === 'Escape') cloudRenamingId = null;
-                }}
-                autofocus
-              />
-            {:else}
-              <span class="db-name">{nb.name}</span>
-              {#if nb.id === activeCloudNotebookId}
-                <span class="badge">Active</span>
-              {/if}
-              <span class="role-badge">Cloud · {nb.role}</span>
-            {/if}
-          </div>
-          <div class="db-actions">
-            {#if nb.id !== activeCloudNotebookId}
-              <button class="btn" disabled={cloudSwitching} on:click={() => switchToCloud(nb)}>Switch</button>
-            {/if}
-            {#if nb.role === 'owner'}
-              <button class="btn" on:click={() => startCloudRename(nb)}>Rename</button>
-              <button class="btn" on:click={() => toggleSharing(nb)}>{sharingId === nb.id ? 'Close' : 'Share'}</button>
-              <button class="btn danger" on:click={() => deleteNotebook(nb)}>Delete</button>
-            {:else}
-              <button class="btn danger" on:click={() => leaveNotebook(nb)}>Leave</button>
-            {/if}
-          </div>
-        </div>
-
-        {#if sharingId === nb.id && nb.role === 'owner'}
-          <div class="share-panel">
-            <button class="btn" disabled={shareBusy} on:click={() => generateInvite(nb.id)}>
-              {shareBusy ? 'Generating…' : 'Generate invite code'}
-            </button>
-            {#if activeInviteToken}
-              <div class="invite-row">
-                <code class="invite-code">{activeInviteToken}</code>
-                <button class="btn" on:click={() => copyInvite(activeInviteToken!)}>Copy</button>
-              </div>
-              <p class="hint">Share this code with a friend - they can redeem it from their own "Join via code" box below.</p>
-            {/if}
-
-            {#if $members.length}
-              <span class="section-subtitle">Members</span>
-              <ul class="member-list">
-                {#each $members as member (member.userId)}
-                  <li class="member-row">
-                    <span class="member-id">{member.userId === $user?.id ? 'You' : member.userId.slice(0, 8)}</span>
-                    <span class="role-badge">{member.role}</span>
-                    {#if member.role !== 'owner'}
-                      <button class="btn danger small" on:click={() => removeMember(nb.id, member.userId)}>Remove</button>
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
+        {#if activeInviteToken}
+          <div class="invite-row">
+            <code class="invite-code">{activeInviteToken}</code>
+            <button class="btn" on:click={() => copyInvite(activeInviteToken!)}>Copy</button>
           </div>
         {/if}
-      </li>
-    {/each}
-  </ul>
+        {#each $members as member (member.userId)}
+          <div class="member-row">
+            <span class="member-id">{member.userId === $user?.id ? 'You' : member.userId.slice(0, 8)}</span>
+            <span class="setting-detail">{member.role}</span>
+            {#if member.role !== 'owner'}
+              <button class="btn danger" on:click={() => removeMember(nb.id, member.userId)}>Remove</button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+  {/each}
 {/if}
 
 {#if error}
-  <p class="error">{error}</p>
+  <p class="setting-message error">{error}</p>
 {/if}
 
-<div class="section">
-  {#if addMode}
-    <div class="add-form">
-      <input class="name-input" placeholder="Name" bind:value={addName} />
-      <div class="path-row">
-        <input class="path-input" placeholder="No location chosen" readonly value={addPath} />
-        <button class="btn" on:click={addMode === 'new' ? pickLocationForNew : pickExistingFile}>
-          Choose…
-        </button>
-      </div>
-      <div class="add-actions">
-        <button class="btn" on:click={cancelAdd}>Cancel</button>
-        <button class="btn primary" disabled={!addName.trim() || !addPath || addBusy} on:click={confirmAdd}>
-          {addBusy ? 'Adding…' : 'Add'}
-        </button>
-      </div>
+{#if addMode}
+  <div class="setting-block">
+    <input class="setting-input" placeholder="Name" bind:value={addName} />
+    <div class="setting-controls">
+      <input class="setting-input path-input" placeholder="No location chosen" readonly value={addPath} />
+      <button class="btn" on:click={addMode === 'new' ? pickLocationForNew : pickExistingFile}>Choose…</button>
     </div>
-  {:else if showCreateForm}
-    <div class="add-form">
-      <input class="name-input" placeholder="Notebook name" bind:value={newNotebookName} />
-      <div class="add-actions">
-        <button class="btn" on:click={() => (showCreateForm = false)}>Cancel</button>
-        <button class="btn primary" disabled={!newNotebookName.trim() || createBusy} on:click={createNotebook}>
-          {createBusy ? 'Creating…' : 'Create'}
-        </button>
-      </div>
-    </div>
-  {:else}
-    <div class="add-buttons">
-      <button class="btn" on:click={() => (addMode = 'new')}>New Database…</button>
-      <button class="btn" on:click={() => (addMode = 'existing')}>Add Existing…</button>
-      {#if isCloudConfigured() && $user}
-        <button class="btn" on:click={() => (showCreateForm = true)}>New Notebook…</button>
-      {/if}
-    </div>
-  {/if}
-</div>
-
-{#if isCloudConfigured() && $user}
-  <div class="section join-section">
-    <span class="section-title">Join a shared notebook</span>
-    <div class="join-row">
-      <input class="name-input" placeholder="Paste invite code" bind:value={joinCode} />
-      <button class="btn primary" disabled={!joinCode.trim() || joinBusy} on:click={joinViaCode}>
-        {joinBusy ? 'Joining…' : 'Join'}
+    <div class="setting-controls end">
+      <button class="btn" on:click={cancelAdd}>Cancel</button>
+      <button class="btn primary" disabled={!addName.trim() || !addPath || addBusy} on:click={confirmAdd}>
+        {addBusy ? 'Adding…' : 'Add'}
       </button>
     </div>
-    {#if joinError}<p class="error">{joinError}</p>{/if}
+  </div>
+{:else if showCreateForm}
+  <div class="setting-block">
+    <input class="setting-input" placeholder="Notebook name" bind:value={newNotebookName} />
+    <div class="setting-controls end">
+      <button class="btn" on:click={() => (showCreateForm = false)}>Cancel</button>
+      <button class="btn primary" disabled={!newNotebookName.trim() || createBusy} on:click={createNotebook}>
+        {createBusy ? 'Creating…' : 'Create'}
+      </button>
+    </div>
+  </div>
+{:else}
+  <div class="setting">
+    <div class="setting-text">
+      <span class="setting-label">Add</span>
+    </div>
+    <div class="setting-controls">
+      <button class="btn" on:click={() => (addMode = 'new')}>New…</button>
+      <button class="btn" on:click={() => (addMode = 'existing')}>Existing…</button>
+      {#if isCloudConfigured() && $user}
+        <button class="btn" on:click={() => (showCreateForm = true)}>Notebook…</button>
+      {/if}
+    </div>
   </div>
 {/if}
 
+{#if isCloudConfigured()}
+  {#if $user}
+    <div class="setting">
+      <div class="setting-text">
+        <span class="setting-label">Join notebook</span>
+      </div>
+      <div class="setting-controls">
+        <input class="setting-input" placeholder="Invite code" bind:value={joinCode} />
+        <button class="btn primary" disabled={!joinCode.trim() || joinBusy} on:click={joinViaCode}>
+          {joinBusy ? 'Joining…' : 'Join'}
+        </button>
+      </div>
+    </div>
+    {#if joinError}<p class="setting-message error">{joinError}</p>{/if}
+    <div class="setting">
+      <div class="setting-text">
+        <span class="setting-label">Account</span>
+        <span class="setting-detail">{$user.email}</span>
+      </div>
+      <button class="btn" on:click={doSignOut}>Sign out</button>
+    </div>
+  {:else}
+    <div class="setting">
+      <div class="setting-text">
+        <span class="setting-label">Cloud sync</span>
+        <span class="setting-detail">Sign in to sync and share notebooks</span>
+      </div>
+    </div>
+    <div class="setting-block">
+      <AuthPanel />
+    </div>
+  {/if}
+{/if}
+
 <style>
-  .hint {
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-
-  .auth-status {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
-  }
-
-  .signed-in-as {
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-
-  .db-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .db-row {
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--panel-2);
-    padding: 0.5rem 0.6rem;
-  }
-
-  .db-row.active {
-    border-color: var(--accent-soft, var(--border));
-  }
-
-  .row-main {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .db-info {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-width: 0;
-    flex-wrap: wrap;
-  }
-
-  .db-name {
-    font-size: 0.82rem;
-    color: var(--text);
-    font-weight: 600;
-  }
-
-  .db-path {
-    font-size: 0.7rem;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 240px;
-  }
-
-  .badge,
-  .role-badge {
-    display: inline-block;
-    font-size: 0.65rem;
-    color: var(--accent-soft, var(--muted));
-    border: 1px solid var(--border);
-    border-radius: 0.3rem;
-    padding: 0.05rem 0.35rem;
-    vertical-align: middle;
-  }
-
-  .role-badge {
-    text-transform: capitalize;
-    color: var(--muted);
-  }
-
-  .rename-input {
-    font-size: 0.82rem;
-    border: 1px solid var(--border);
-    border-radius: 0.3rem;
-    background: var(--panel);
-    color: var(--text);
-    padding: 0.15rem 0.3rem;
-  }
-
-  .db-actions {
-    display: flex;
-    gap: 0.35rem;
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
   .btn {
+    height: 26px;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 0.75rem;
-    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
+    padding: 0 0.7rem;
     cursor: pointer;
     white-space: nowrap;
-  }
-
-  .btn.small {
-    padding: 0.15rem 0.4rem;
-    font-size: 0.7rem;
   }
 
   .btn:hover:not(:disabled) {
@@ -629,24 +518,23 @@
 
   .btn.danger {
     color: #ef4444;
-    border-color: #ef4444;
   }
 
   .btn.primary {
-    background: var(--accent-soft, var(--panel-2));
-    font-weight: 600;
+    color: var(--accent);
   }
 
-  .share-panel {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px dashed var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
+  .setting-controls.end {
+    justify-content: flex-end;
   }
 
-  .invite-row {
+  .path-input {
+    flex: 1;
+    color: var(--muted);
+  }
+
+  .invite-row,
+  .member-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -655,38 +543,14 @@
   .invite-code {
     flex: 1;
     min-width: 0;
-    font-size: 0.72rem;
-    background: var(--panel);
+    height: 26px;
+    line-height: 24px;
+    font-size: 0.8rem;
+    background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.3rem;
-    padding: 0.25rem 0.4rem;
+    padding: 0 0.5rem;
     overflow-x: auto;
     white-space: nowrap;
-  }
-
-  .section-subtitle {
-    font-size: 0.72rem;
-    color: var(--muted);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-  }
-
-  .member-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .member-row {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.75rem;
-    color: var(--text);
   }
 
   .member-id {
@@ -695,76 +559,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .section {
-    margin-top: 0.6rem;
-    padding-top: 0.6rem;
-    border-top: 1px solid var(--border);
-  }
-
-  .section-title {
-    display: block;
-    font-size: 0.72rem;
-    color: var(--muted);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    margin-bottom: 0.4rem;
-  }
-
-  .add-buttons {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .add-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .name-input,
-  .path-input {
-    font-size: 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 0.35rem;
-    background: var(--panel-2);
-    color: var(--text);
-    padding: 0.35rem 0.5rem;
-  }
-
-  .path-input {
-    color: var(--muted);
-    flex: 1;
-    min-width: 0;
-  }
-
-  .path-row {
-    display: flex;
-    gap: 0.4rem;
-  }
-
-  .add-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.4rem;
-  }
-
-  .join-row {
-    display: flex;
-    gap: 0.4rem;
-  }
-
-  .join-row .name-input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .error {
-    margin: 0.4rem 0 0;
-    font-size: 0.75rem;
-    color: #ef4444;
   }
 </style>

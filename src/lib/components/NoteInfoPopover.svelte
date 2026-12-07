@@ -201,8 +201,8 @@
     min-width: 11rem;
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.4rem;
     display: flex;
     flex-direction: column;
@@ -214,7 +214,7 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.3rem 0.4rem;
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
   }
 
   .note-info-row:hover {
@@ -250,7 +250,7 @@
     width: 1.4rem;
     height: 1.4rem;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel);
     color: var(--muted);
     padding: 0;
@@ -276,7 +276,7 @@
     color: var(--text);
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     padding: 0.25rem 1.5rem 0.25rem 0.5rem;
     cursor: pointer;
   }

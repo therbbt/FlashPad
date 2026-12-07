@@ -985,7 +985,7 @@
   .markdown-editor :global(.tiptap code) {
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     padding: 0.1em 0.4em;
     font-size: 0.9em;
     /* Explicit rather than relying on the browser's default UA styling for
@@ -999,7 +999,7 @@
   .markdown-editor :global(.tiptap pre) {
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     padding: 0.6em 0.8em;
     overflow-x: auto;
     font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -1166,7 +1166,7 @@
   .markdown-editor :global(.tiptap .wiki-link) {
     color: var(--accent);
     background: var(--panel-2);
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     padding: 0 0.25em;
     cursor: pointer;
   }
@@ -1220,7 +1220,7 @@
   .markdown-editor :global(.tiptap img) {
     max-width: 100%;
     height: auto;
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     display: block;
     margin: 0.4em 0;
   }
@@ -1240,7 +1240,7 @@
     height: 0.6rem;
     background: var(--accent);
     border: 1.5px solid var(--panel);
-    border-radius: 2px;
+    border-radius: var(--radius);
     opacity: 0;
     transition: opacity 0.1s ease;
   }

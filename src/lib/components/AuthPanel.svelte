@@ -66,29 +66,37 @@
   .auth-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
+  /* Same joined look as Settings' segmented controls. */
   .tabs {
     display: flex;
-    gap: 0.3rem;
+    align-self: flex-start;
+    border: 1px solid var(--border);
   }
 
   .tab {
-    flex: 1;
-    border: 1px solid var(--border);
-    border-radius: 0.35rem;
-    background: var(--panel-2);
+    height: 24px;
+    border: 0;
+    background: transparent;
     color: var(--muted);
-    font-size: 0.75rem;
-    padding: 0.3rem 0.5rem;
+    font-size: 0.8rem;
+    padding: 0 0.6rem;
     cursor: pointer;
   }
 
-  .tab.active {
+  .tab + .tab {
+    border-left: 1px solid var(--border);
+  }
+
+  .tab:hover {
     color: var(--text);
-    background: var(--accent-soft, var(--panel-2));
-    font-weight: 600;
+  }
+
+  .tab.active {
+    background: var(--panel-2);
+    color: var(--accent);
   }
 
   .form {
@@ -98,27 +106,29 @@
   }
 
   .input {
+    height: 26px;
     font-size: 0.8rem;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
-    padding: 0.35rem 0.5rem;
+    padding: 0 0.5rem;
   }
 
   .btn {
+    align-self: flex-end;
+    height: 26px;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 0.75rem;
-    padding: 0.35rem 0.6rem;
+    font-size: 0.8rem;
+    padding: 0 0.7rem;
     cursor: pointer;
   }
 
   .btn.primary {
-    background: var(--accent-soft, var(--panel-2));
-    font-weight: 600;
+    color: var(--accent);
   }
 
   .btn:disabled {
@@ -128,13 +138,13 @@
 
   .notice {
     margin: 0;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--muted);
   }
 
   .error {
     margin: 0;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: #ef4444;
   }
 </style>

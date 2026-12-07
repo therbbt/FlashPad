@@ -61,7 +61,10 @@
     z-index: 10;
     cursor: col-resize;
     background: transparent;
-    border-right: 1px solid var(--border);
+    /* No line at rest - the sidebar's own darker background already
+       separates it from the editor. It shows only while hovered/dragged,
+       so the handle can still be found. */
+    border-right: 1px solid transparent;
   }
 
   .sidebar-resizer:hover {

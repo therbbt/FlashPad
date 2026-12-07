@@ -154,8 +154,8 @@
     flex-direction: column;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.85rem;
   }
 
@@ -178,7 +178,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--muted);
     padding: 0;
@@ -222,7 +222,7 @@
     overflow: auto;
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     font-size: 0.78rem;
     color: var(--text);
     margin: 0 0 0.6rem;
@@ -251,7 +251,7 @@
 
   .btn {
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
     font-size: 0.8rem;

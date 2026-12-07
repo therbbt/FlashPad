@@ -51,8 +51,8 @@
     width: min(320px, 90vw);
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 1rem;
   }
 
@@ -71,7 +71,7 @@
 
   .btn {
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
     font-size: 0.8rem;

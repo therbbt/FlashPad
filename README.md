@@ -8,6 +8,13 @@ jot something down in a tree of notes, and hide it again.
 
 - **Summon from anywhere** — press a global hotkey (default `Alt+S`,
   configurable in settings) to show/hide the window instantly.
+- **Command palette** (`Alt+P`, or `Ctrl+Shift+P`) — fuzzy search over
+  every note and every action, including what otherwise needs the toolbar
+  or a right-click menu (rename, move to…, duplicate, export, switch
+  database, color theme…), with multi-step prompts. Esc steps back.
+- **Keyboard-first layout** (Settings → General: Auto/On/Off) — drops the
+  toolbar and hides the notes list (`Alt+H` brings it back), so everything
+  goes through hotkeys and the palette. Auto turns it on under Hyprland.
 - **Tree-structured notes** — create, rename, delete, duplicate, and move
   notes and subnotes, by drag-and-drop or with `Alt+↑`/`Alt+↓`.
 - **Split view** (`Alt+V`, or the toolbar toggle) — open a second note
@@ -82,9 +89,13 @@ jot something down in a tree of notes, and hide it again.
   no vim-emulation library exists for the rich-text editor. The sidebar also
   supports `j`/`k` to move focus up/down when vim mode is on. The current
   mode (NORMAL/INSERT/etc.) shows in the footer.
+- **Omarchy look** — monospace throughout, square corners inside the
+  window, and dialogs with a 2px border on a dimmed backdrop, matching
+  Omarchy's launcher (and Hop).
 - **Themeable** — light/dark mode, each with its own independently
-  selectable color palette (FlashPad's own light/dark looks, or Catppuccin
-  Latte/Frappé/Macchiato/Mocha).
+  selectable color palette (FlashPad's own light/dark looks, Catppuccin
+  Latte/Frappé/Macchiato/Mocha, or Therbbthole to match the Omarchy theme
+  of the same name).
 - **Autostart on login**.
 - **Local storage** — notes are persisted locally via a SQLite-backed store;
   manage multiple databases, switch between them, and rely on automatic
@@ -110,6 +121,9 @@ jot something down in a tree of notes, and hide it again.
 | --- | --- |
 | `Alt+S` (configurable) | Open / restore FlashPad from anywhere |
 | `Esc` | Hide the window (still running in the tray) |
+| `Alt+P` / `Ctrl+Shift+P` | Command palette |
+| `Alt+,` | Settings |
+| `Alt+K` | Keyboard shortcuts |
 | `Alt+N` | Create a new note |
 | `Alt+L` | Lock / unlock the current note |
 | `Alt+D` | Delete the current note (and its subnotes) |
@@ -129,6 +143,8 @@ jot something down in a tree of notes, and hide it again.
 | `Alt+3` | Insert a dateline |
 | `Alt+C` | Wrap the selection in inline code (or start typing code with nothing selected) |
 | `Alt+T` | Toggle focus between the editor and the notes menu |
+| `Alt+H` | Show / hide the notes list |
+| `Alt+W` | Switch between split panes |
 | `Enter` | Open the focused note, toggling its subnotes if it has any |
 | `↑` / `↓` (or `j` / `k` with vim mode on) | Move through the tree or search results |
 | `←` / `→` | Collapse / expand the focused note's subnotes |
@@ -206,5 +222,6 @@ o.window("^[Ff]lashpad$", { float = true, center = true })
   - `src/lib/stores/` — shared Svelte stores (notes/tree state, database/search state, cloud/auth state, status bar, vim mode indicator)
   - `src/lib/utils/` — language auto-detection and Format's formatting logic, among others
   - `src/lib/theme/` — palettes, Editor mode's code-editor color scheme, the network-config/command-line tokenizers, and the Markdown view's code-block/inline-code highlighting
+  - `src/lib/shortcuts.ts` — every app hotkey in one table, shared by the key handler, the shortcuts sheet and the command palette
 - `src-tauri/` — Rust/Tauri backend and app configuration (local SQLite databases)
 - `supabase/` — SQL schema, RLS policies, and setup docs for optional cloud notebooks

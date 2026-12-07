@@ -137,7 +137,7 @@ export const flattenVisible = (items: TreeItem[], expanded: Set<number>): { key:
   return out;
 };
 
-const notePath = (note: NoteRecord, noteList: NoteRecord[]): string => {
+export const notePath = (note: NoteRecord, noteList: NoteRecord[]): string => {
   const parts: string[] = [note.title];
   let current: NoteRecord | undefined = note;
   while (current && current.parentId != null) {

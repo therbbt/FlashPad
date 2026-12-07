@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { openPath } from '@tauri-apps/plugin-opener';
   import { discoverPlugins, getPluginsDirPath, type DiscoveredPlugin } from '../plugins/pluginLoader';
+  import Segmented from './Segmented.svelte';
 
   export let enabledPluginIds: string[];
   export let onSetPluginEnabled: (id: string, enabled: boolean) => Promise<void>;
@@ -32,124 +33,67 @@
   };
 </script>
 
-<div class="actions-row">
-  <button class="btn" on:click={openPluginsFolder} disabled={!pluginsDirPath}>Open plugins folder</button>
-  <button class="btn" on:click={reload} disabled={reloading}>{reloading ? 'Reloading…' : 'Reload plugins'}</button>
-</div>
-
+<!-- Rendered inside Settings' "Plugins" group: one row per plugin, in the
+     shared settings layout (styles/settings.css). -->
 {#if loading}
-  <p class="hint">Loading…</p>
+  <p class="setting-message">Loading…</p>
 {:else if plugins.length === 0}
-  <p class="hint">
-    No plugins found{pluginsDirPath ? ` in ${pluginsDirPath}` : ''}. Drop a plugin folder (a manifest.json + entry
-    script) in there and reload.
-  </p>
+  <div class="setting">
+    <div class="setting-text">
+      <span class="setting-label">No plugins installed</span>
+    </div>
+  </div>
 {:else}
-  <ul class="plugin-list">
-    {#each plugins as plugin (plugin.manifest.id)}
-      <li class="plugin">
-        <label class="row">
-          <span>
-            <span class="name">{plugin.manifest.name || plugin.manifest.id}</span>
-            {#if plugin.manifest.version && plugin.manifest.version !== '?'}
-              <span class="version">v{plugin.manifest.version}</span>
-            {/if}
-          </span>
-          <input
-            type="checkbox"
-            checked={enabledPluginIds.includes(plugin.manifest.id)}
-            disabled={!!plugin.error}
-            on:change={(e) => onSetPluginEnabled(plugin.manifest.id, e.currentTarget.checked)}
-          />
-        </label>
-        {#if plugin.manifest.description}
-          <p class="description">{plugin.manifest.description}</p>
-        {/if}
+  {#each plugins as plugin (plugin.manifest.id)}
+    <div class="setting">
+      <div class="setting-text" title={plugin.manifest.description || undefined}>
+        <span class="setting-label">{plugin.manifest.name || plugin.manifest.id}</span>
         {#if plugin.manifest.permissions?.length}
-          <p class="permissions">Wants: {plugin.manifest.permissions.join(', ')}</p>
+          <span class="setting-detail">Wants {plugin.manifest.permissions.join(', ')}</span>
         {/if}
-        {#if plugin.error}
-          <p class="error">{plugin.error}</p>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+      </div>
+      <Segmented
+        label={`Enable ${plugin.manifest.name || plugin.manifest.id}`}
+        value={enabledPluginIds.includes(plugin.manifest.id)}
+        disabled={!!plugin.error}
+        onChange={(on) => void onSetPluginEnabled(plugin.manifest.id, on)}
+      />
+    </div>
+    {#if plugin.error}
+      <p class="setting-message error">{plugin.error}</p>
+    {/if}
+  {/each}
 {/if}
 
-<style>
-  .actions-row {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-  }
+<div class="setting">
+  <div class="setting-text">
+    <span class="setting-label">Plugins folder</span>
+  </div>
+  <div class="setting-controls">
+    <button class="btn" on:click={openPluginsFolder} disabled={!pluginsDirPath}>Open</button>
+    <button class="btn" on:click={reload} disabled={reloading}>{reloading ? 'Reloading…' : 'Reload'}</button>
+  </div>
+</div>
 
+<style>
   .btn {
+    height: 26px;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 0.78rem;
-    padding: 0.35rem 0.7rem;
+    font-size: 0.8rem;
+    padding: 0 0.7rem;
     cursor: pointer;
+    white-space: nowrap;
   }
 
   .btn:hover:not(:disabled) {
-    background: var(--border);
+    background: var(--accent-soft, var(--panel-2));
   }
 
   .btn:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: default;
-  }
-
-  .plugin-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-
-  .plugin {
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    padding: 0.55rem 0.7rem;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .name {
-    font-size: 0.82rem;
-    color: var(--text);
-  }
-
-  .version {
-    margin-left: 0.4rem;
-    font-size: 0.7rem;
-    color: var(--muted);
-  }
-
-  .description,
-  .permissions {
-    margin: 0.3rem 0 0;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-
-  .error {
-    margin: 0.3rem 0 0;
-    font-size: 0.75rem;
-    color: #ef4444;
-  }
-
-  .hint {
-    font-size: 0.78rem;
-    color: var(--muted);
   }
 </style>

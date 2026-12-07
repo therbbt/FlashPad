@@ -134,8 +134,8 @@
     width: min(360px, 90vw);
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 1rem;
   }
 
@@ -164,7 +164,7 @@
   .field textarea {
     font: inherit;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
     padding: 0.4rem 0.55rem;
@@ -188,7 +188,7 @@
     width: 100%;
     font: inherit;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
     padding: 0.4rem 0.55rem;
@@ -215,8 +215,8 @@
     padding: 0.25rem;
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    border-radius: var(--radius);
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -233,7 +233,7 @@
     text-align: left;
     padding: 0.35rem 0.6rem;
     font-size: 0.78rem;
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     cursor: pointer;
   }
 
@@ -254,7 +254,7 @@
 
   .btn {
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
     font-size: 0.8rem;

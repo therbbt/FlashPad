@@ -13,6 +13,7 @@
   import MarkdownEditor from './MarkdownEditor.svelte';
   import PlainTextEditor from './PlainTextEditor.svelte';
   import EditorModeEditor from './EditorModeEditor.svelte';
+  import { shortcutKeys } from '../shortcuts';
 
   // One note's full editing surface (title, content, mode toggles, right-
   // click menu, autosave) - extracted out of App.svelte so both the primary
@@ -432,7 +433,7 @@
            (saveActiveNote no-ops with no noteId), so this is a real
            placeholder rather than a fake editable blank note. -->
       <div class="empty-pane">
-        <p>Click a note in the sidebar to open it here.</p>
+        <p>Click a note in the sidebar, or press {shortcutKeys('palette')} and pick one, to open it here.</p>
       </div>
     {:else if isEditorModeActive}
       <EditorModeEditor
@@ -592,7 +593,7 @@
   }
 
   .mode-icon.editor.active {
-    color: var(--accent);
+    color: var(--code, var(--accent));
   }
 
   .mode-icon:disabled {

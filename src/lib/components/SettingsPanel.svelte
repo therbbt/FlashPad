@@ -7,14 +7,17 @@
   import { HotkeyService } from '../services/hotkeyService';
   import { DatabaseService, type AppState } from '../services/databaseService';
   import { BackupService } from '../services/backupService';
-  import { palettesForMode, type Palette } from '../theme/palettes';
-  import type { NoteNamingMode } from '../services/settingsService';
+  import { PALETTES, getPalette, type Palette } from '../theme/palettes';
+  import type { KeyboardLayoutMode, NoteNamingMode } from '../services/settingsService';
   import DatabaseManagerSection from './DatabaseManagerSection.svelte';
   import PluginsSection from './PluginsSection.svelte';
+  import Segmented from './Segmented.svelte';
+  import '../styles/settings.css';
   import { pluginSettingsPanels, type SettingsPanelContribution } from '../plugins/pluginApi';
 
   export let hotkey: string;
   export let onHotkeyChange: (hotkey: string) => void;
+  export let themeMode: 'light' | 'dark';
   export let lightPaletteId: string;
   export let darkPaletteId: string;
   export let onLightPaletteChange: (id: string) => void;
@@ -23,6 +26,8 @@
   export let onVimModeChange: (enabled: boolean) => void;
   export let noteNamingMode: NoteNamingMode;
   export let onNoteNamingModeChange: (mode: NoteNamingMode) => void;
+  export let keyboardLayout: KeyboardLayoutMode;
+  export let onKeyboardLayoutChange: (mode: KeyboardLayoutMode) => void;
   export let enabledPluginIds: string[];
   export let onSetPluginEnabled: (id: string, enabled: boolean) => Promise<void>;
   export let onReloadPlugins: () => Promise<void>;
@@ -127,30 +132,33 @@
     }
   };
 
+  const LAYOUT_MODES: { value: KeyboardLayoutMode; label: string }[] = [
+    { value: 'auto', label: 'Auto' },
+    { value: 'on', label: 'On' },
+    { value: 'off', label: 'Off' },
+  ];
+
+  // One list of every palette, light and dark together: picking one
+  // switches to it (and to its mode). The sun/moon toggle then flips
+  // between the last light and last dark pick.
+  //
   // <select>/<option> render as native OS popups on Linux (WebKitGTK), which
   // ignore page CSS entirely - a custom dropdown is the only way to get
   // themed colors here, not just a styling workaround.
-  const lightPalettes = palettesForMode('light');
-  const darkPalettes = palettesForMode('dark');
-  let openPaletteDropdown: 'light' | 'dark' | null = null;
+  let themeDropdownOpen = false;
 
-  $: currentLightPalette = lightPalettes.find((p) => p.id === lightPaletteId) ?? lightPalettes[0];
-  $: currentDarkPalette = darkPalettes.find((p) => p.id === darkPaletteId) ?? darkPalettes[0];
+  $: currentPalette = getPalette(themeMode === 'light' ? lightPaletteId : darkPaletteId);
 
-  const togglePaletteDropdown = (which: 'light' | 'dark') => {
-    openPaletteDropdown = openPaletteDropdown === which ? null : which;
-  };
-
-  const choosePalette = (which: 'light' | 'dark', palette: Palette) => {
-    if (which === 'light') onLightPaletteChange(palette.id);
+  const choosePalette = (palette: Palette) => {
+    if (palette.mode === 'light') onLightPaletteChange(palette.id);
     else onDarkPaletteChange(palette.id);
-    openPaletteDropdown = null;
+    themeDropdownOpen = false;
   };
 
   const handleDropdownOutsideClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement;
     if (!target.closest('.dropdown')) {
-      openPaletteDropdown = null;
+      themeDropdownOpen = false;
     }
   };
 
@@ -429,239 +437,256 @@
 
     <div class="content">
       {#if tab === 'general'}
-        <div class="pane">
-          <section class="card">
-            <label class="row">
-              <span>Start FlashPad when you log in</span>
-              <input type="checkbox" checked={autostart} disabled={loading} on:change={toggleAutostart} />
-            </label>
+        <!-- A box per group with its title inside, and every setting one row
+             in it - label on the left, control on the right - all in one
+             text size, so the tab reads as one clean list. -->
+        <div class="pane general">
+          <section class="settings-group">
+            <h3 class="settings-group-title">Startup</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Start when you log in</span>
+              </div>
+              <Segmented label="Start FlashPad when you log in" value={autostart} disabled={loading} onChange={() => void toggleAutostart()} />
+            </div>
             {#if error}
-              <p class="error">{error}</p>
+              <p class="setting-message error">{error}</p>
             {/if}
-          </section>
-
-          <section class="card">
-            <span class="section-title">Appearance</span>
-            <div class="palette-row">
-              <span>Light theme</span>
-              <div class="dropdown">
-                <button
-                  class="select"
-                  type="button"
-                  on:click={() => togglePaletteDropdown('light')}
-                  aria-haspopup="listbox"
-                  aria-expanded={openPaletteDropdown === 'light'}
-                >
-                  {currentLightPalette.name}
-                  <svg class="caret" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M2.5 3.5L5 6.5L7.5 3.5" />
-                  </svg>
-                </button>
-                {#if openPaletteDropdown === 'light'}
-                  <ul class="dropdown-menu" role="listbox">
-                    {#each lightPalettes as palette (palette.id)}
-                      <li>
-                        <button
-                          class="dropdown-item"
-                          class:active={palette.id === lightPaletteId}
-                          role="option"
-                          aria-selected={palette.id === lightPaletteId}
-                          on:click={() => choosePalette('light', palette)}
-                        >
-                          {palette.name}
-                        </button>
-                      </li>
-                    {/each}
-                  </ul>
-                {/if}
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Toggle hotkey</span>
               </div>
-            </div>
-            <div class="palette-row">
-              <span>Dark theme</span>
-              <div class="dropdown">
-                <button
-                  class="select"
-                  type="button"
-                  on:click={() => togglePaletteDropdown('dark')}
-                  aria-haspopup="listbox"
-                  aria-expanded={openPaletteDropdown === 'dark'}
-                >
-                  {currentDarkPalette.name}
-                  <svg class="caret" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M2.5 3.5L5 6.5L7.5 3.5" />
-                  </svg>
-                </button>
-                {#if openPaletteDropdown === 'dark'}
-                  <ul class="dropdown-menu" role="listbox">
-                    {#each darkPalettes as palette (palette.id)}
-                      <li>
-                        <button
-                          class="dropdown-item"
-                          class:active={palette.id === darkPaletteId}
-                          role="option"
-                          aria-selected={palette.id === darkPaletteId}
-                          on:click={() => choosePalette('dark', palette)}
-                        >
-                          {palette.name}
-                        </button>
-                      </li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-            </div>
-            <p class="hint">The app switches between these automatically with the light/dark toggle.</p>
-          </section>
-
-          <section class="card">
-            <span class="section-title">Editor</span>
-            <label class="row">
-              <span>Vim mode</span>
-              <input type="checkbox" checked={vimMode} on:change={(e) => onVimModeChange(e.currentTarget.checked)} />
-            </label>
-            <p class="hint">Modal editing with vim motions - applies to plain-text notes only.</p>
-            <p class="hint">
-              Editor mode (syntax highlighting, search/replace, language detection) is a per-note toggle now - use
-              Alt+E or the Editor mode button in the footer, not a setting here.
-            </p>
-          </section>
-
-          <section class="card">
-            <span class="section-title">Notes</span>
-            <label class="row">
-              <span>Name new notes with date and time</span>
-              <input
-                type="checkbox"
-                checked={noteNamingMode !== 'untitled'}
-                on:change={(e) => onNoteNamingModeChange(e.currentTarget.checked ? (noteNamingMode === 'date' ? 'date' : 'dateTime') : 'untitled')}
-              />
-            </label>
-            {#if noteNamingMode !== 'untitled'}
-              <label class="row">
-                <span>Date only (no time)</span>
+              <div class="setting-controls">
+                <!-- Any number of modifiers can be on at once, so these are
+                     independent toggles in the segmented look, not one choice. -->
+                <div class="mods" role="group" aria-label="Modifier keys">
+                  <button type="button" class="mod" class:active={ctrlMod} aria-pressed={ctrlMod} on:click={() => (ctrlMod = !ctrlMod)}>Ctrl</button>
+                  <button type="button" class="mod" class:active={altMod} aria-pressed={altMod} on:click={() => (altMod = !altMod)}>Alt</button>
+                  <button type="button" class="mod" class:active={shiftMod} aria-pressed={shiftMod} on:click={() => (shiftMod = !shiftMod)}>Shift</button>
+                  <button type="button" class="mod" class:active={superMod} aria-pressed={superMod} on:click={() => (superMod = !superMod)}>Win</button>
+                </div>
                 <input
-                  type="checkbox"
-                  checked={noteNamingMode === 'date'}
-                  on:change={(e) => onNoteNamingModeChange(e.currentTarget.checked ? 'date' : 'dateTime')}
+                  class="key-input"
+                  type="text"
+                  maxlength="1"
+                  placeholder="S"
+                  aria-label="Hotkey key"
+                  bind:value={keyInput}
+                  on:input={() => {
+                    hotkeySaved = false;
+                  }}
                 />
-              </label>
-            {/if}
-            <p class="hint">
-              New notes are named with when they were created instead of "Untitled" - that name sticks even once you
-              start typing. Turn this off to keep new notes as "Untitled" until you rename them, which does get
-              replaced by what you type.
-            </p>
-          </section>
-
-          <section class="card">
-            <span class="section-title">Toggle hotkey</span>
-            <div class="hotkey-row">
-              <label class="mod"><input type="checkbox" bind:checked={ctrlMod} /> Ctrl</label>
-              <label class="mod"><input type="checkbox" bind:checked={altMod} /> Alt</label>
-              <label class="mod"><input type="checkbox" bind:checked={shiftMod} /> Shift</label>
-              <label class="mod"><input type="checkbox" bind:checked={superMod} /> Win</label>
-              <input
-                class="key-input"
-                type="text"
-                maxlength="1"
-                placeholder="S"
-                bind:value={keyInput}
-                on:input={() => {
-                  hotkeySaved = false;
-                }}
-              />
-              <button class="btn" disabled={!canSaveHotkey || hotkeySaving} on:click={saveHotkey}>
-                {hotkeySaving ? 'Saving…' : 'Save'}
-              </button>
+                <button class="btn" disabled={!canSaveHotkey || hotkeySaving} on:click={saveHotkey}>
+                  {hotkeySaving ? 'Saving…' : hotkeySaved ? 'Saved' : 'Save'}
+                </button>
+              </div>
             </div>
-            {#if hotkeySaved}
-              <p class="saved-hint">Saved</p>
-            {/if}
             {#if hotkeyError}
-              <p class="error">{hotkeyError}</p>
+              <p class="setting-message error">{hotkeyError}</p>
             {/if}
           </section>
 
-          <section class="card">
-            <span class="section-title">Updates</span>
-            <div class="update-row">
-              <span>{appVersion ? `Version ${appVersion}` : 'FlashPad'}</span>
+          <section class="settings-group">
+            <h3 class="settings-group-title">Appearance</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Theme</span>
+              </div>
+              <div class="dropdown">
+                <button
+                  class="select"
+                  type="button"
+                  on:click={() => (themeDropdownOpen = !themeDropdownOpen)}
+                  aria-haspopup="listbox"
+                  aria-expanded={themeDropdownOpen}
+                >
+                  <span>{currentPalette.name}</span>
+                  <svg class="caret" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.5 3.5L5 6.5L7.5 3.5" />
+                  </svg>
+                </button>
+                {#if themeDropdownOpen}
+                  <ul class="dropdown-menu" role="listbox">
+                    {#each PALETTES as palette (palette.id)}
+                      <li>
+                        <button
+                          class="dropdown-item"
+                          class:active={palette.id === currentPalette.id}
+                          role="option"
+                          aria-selected={palette.id === currentPalette.id}
+                          on:click={() => choosePalette(palette)}
+                        >
+                          <span>{palette.name}</span>
+                          <span class="dropdown-detail">{palette.mode}</span>
+                        </button>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Keyboard-first layout</span>
+              </div>
+              <Segmented label="Keyboard-first layout" options={LAYOUT_MODES} value={keyboardLayout} onChange={onKeyboardLayoutChange} />
+            </div>
+          </section>
+
+          <section class="settings-group">
+            <h3 class="settings-group-title">Editing</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Vim mode</span>
+              </div>
+              <Segmented label="Vim mode" value={vimMode} onChange={onVimModeChange} />
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Date and time as name</span>
+              </div>
+              <Segmented
+                label="Name new notes with date and time"
+                value={noteNamingMode !== 'untitled'}
+                onChange={(on) => onNoteNamingModeChange(on ? 'dateTime' : 'untitled')}
+              />
+            </div>
+            {#if noteNamingMode !== 'untitled'}
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="setting-label">Date only</span>
+                </div>
+                <Segmented
+                  label="Date only (no time)"
+                  value={noteNamingMode === 'date'}
+                  onChange={(on) => onNoteNamingModeChange(on ? 'date' : 'dateTime')}
+                />
+              </div>
+            {/if}
+          </section>
+
+          <section class="settings-group">
+            <h3 class="settings-group-title">Updates</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">{appVersion ? `FlashPad ${appVersion}` : 'FlashPad'}</span>
+                {#if updateCheckMessage}
+                  <span class="setting-detail">{updateCheckMessage}</span>
+                {/if}
+              </div>
               <button class="btn" disabled={checkingForUpdate} on:click={checkForUpdates}>
                 {checkingForUpdate ? 'Checking…' : 'Check for updates'}
               </button>
             </div>
-            {#if updateCheckMessage}
-              <p class="saved-hint">{updateCheckMessage}</p>
-            {/if}
             {#if updateCheckError}
-              <p class="error">{updateCheckError}</p>
+              <p class="setting-message error">{updateCheckError}</p>
             {/if}
           </section>
         </div>
       {:else if tab === 'database'}
-        <div class="pane">
-          <section class="card">
-            <span class="section-title">Active database</span>
+        <div class="pane general">
+          <section class="settings-group">
+            <h3 class="settings-group-title">Active database</h3>
             {#if activeDatabase}
-              <p class="db-current">
-                <strong>{activeDatabase.name}</strong>
-                <span class="db-path" title={activeDatabase.path}>{activeDatabase.path}</span>
-              </p>
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="setting-label">{activeDatabase.name}</span>
+                  <span class="setting-detail" title={activeDatabase.path}>{activeDatabase.path}</span>
+                </div>
+                <button class="btn" disabled={dbBusy} on:click={changeLocation}>Move…</button>
+              </div>
             {/if}
             {#if appState?.syncWarning}
-              <p class="sync-warning">{appState.syncWarning}</p>
+              <p class="setting-message">{appState.syncWarning}</p>
             {/if}
-            <p class="hint">Backups are stored locally on this device only, even if the database itself lives in a synced folder.</p>
-
-            <div class="action-grid">
-              <button class="btn" disabled={dbBusy} on:click={changeLocation}>Change location…</button>
-              <button class="btn" disabled={dbBusy} on:click={exportDatabase}>Export…</button>
-              <button class="btn" disabled={dbBusy} on:click={importDatabase}>Import…</button>
-              <button class="btn" disabled={dbBusy} on:click={backupNow}>Back up now</button>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Reload from disk</span>
+              </div>
               <button
                 class="btn"
                 disabled={dbBusy}
                 on:click={reloadDatabase}
                 title="Re-reads the database file from disk - use this after a sync client (OneDrive, Dropbox) pulls down changes made on another device"
               >
-                Reload database
+                Reload
               </button>
             </div>
-
-            <div class="retention-row">
-              <span>Keep last</span>
-              <div class="stepper">
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Export / import</span>
+              </div>
+              <div class="setting-controls">
+                <button class="btn" disabled={dbBusy} on:click={exportDatabase}>Export…</button>
+                <button class="btn" disabled={dbBusy} on:click={importDatabase}>Import…</button>
+              </div>
+            </div>
+            {#if !activeCloudNotebookId}
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="setting-label">FlashNote export</span>
+                </div>
                 <button
-                  class="step-btn"
-                  type="button"
-                  disabled={retentionInput <= 1}
-                  on:click={() => (retentionInput = Math.max(1, retentionInput - 1))}
-                  aria-label="Decrease"
+                  class="btn"
+                  disabled={importingNotes}
+                  on:click={importNotes}
+                  title="Folders become subnotes, .txt files become notes"
                 >
-                  −
-                </button>
-                <input class="retention-input" type="number" min="1" bind:value={retentionInput} />
-                <button class="step-btn" type="button" on:click={() => (retentionInput += 1)} aria-label="Increase">
-                  +
+                  {importingNotes ? 'Importing…' : 'Import folder…'}
                 </button>
               </div>
-              <span>backups</span>
-              <button class="btn" disabled={retentionSaving} on:click={saveRetentionCount}>
-                {retentionSaving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-
+            {/if}
             {#if dbMessage}
-              <p class="saved-hint">{dbMessage}</p>
+              <p class="setting-message">{dbMessage}</p>
             {/if}
             {#if dbError}
-              <p class="error">{dbError}</p>
+              <p class="setting-message error">{dbError}</p>
+            {/if}
+            {#if importMessage}
+              <p class="setting-message">{importMessage}</p>
+            {/if}
+            {#if importError}
+              <p class="setting-message error">{importError}</p>
             {/if}
           </section>
 
-          <section class="card">
-            <span class="section-title">All databases</span>
-            <p class="hint">Local databases live on this device. Sign in to also sync notes across devices and share a notebook with friends via an invite code.</p>
+          <section class="settings-group">
+            <h3 class="settings-group-title">Backups</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Back up now</span>
+              </div>
+              <button class="btn" disabled={dbBusy} on:click={backupNow}>Back up</button>
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Backups to keep</span>
+              </div>
+              <div class="setting-controls">
+                <div class="stepper">
+                  <button
+                    class="step-btn"
+                    type="button"
+                    disabled={retentionInput <= 1}
+                    on:click={() => (retentionInput = Math.max(1, retentionInput - 1))}
+                    aria-label="Decrease"
+                  >
+                    −
+                  </button>
+                  <input class="retention-input" type="number" min="1" bind:value={retentionInput} aria-label="Backups to keep" />
+                  <button class="step-btn" type="button" on:click={() => (retentionInput += 1)} aria-label="Increase">
+                    +
+                  </button>
+                </div>
+                <button class="btn" disabled={retentionSaving} on:click={saveRetentionCount}>
+                  {retentionSaving ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-group">
+            <h3 class="settings-group-title">Databases</h3>
             <DatabaseManagerSection
               onSwitch={onSwitchDatabase}
               onSwitchCloud={onSwitchCloudNotebook}
@@ -670,41 +695,18 @@
               {activeCloudNotebookId}
             />
           </section>
-
-          {#if !activeCloudNotebookId}
-            <section class="card">
-              <span class="section-title">Import notes</span>
-              <p class="hint">
-                Import a FlashNote export into the active database - folders become subnotes, .txt files become
-                notes.
-              </p>
-              <button class="btn" disabled={importingNotes} on:click={importNotes}>
-                {importingNotes ? 'Importing…' : 'Import from folder…'}
-              </button>
-              {#if importMessage}
-                <p class="saved-hint">{importMessage}</p>
-              {/if}
-              {#if importError}
-                <p class="error">{importError}</p>
-              {/if}
-            </section>
-          {/if}
         </div>
       {:else if tab === 'plugins'}
-        <div class="pane">
-          <section class="card">
-            <span class="section-title">Plugins</span>
-            <p class="hint">
-              Plugins run as full-trust code loaded from a local folder - only enable ones you trust. See
-              plugins/README.md in the FlashPad repo for how to build one.
-            </p>
+        <div class="pane general">
+          <section class="settings-group">
+            <h3 class="settings-group-title">Plugins</h3>
             <PluginsSection {enabledPluginIds} {onSetPluginEnabled} onReload={onReloadPlugins} />
           </section>
         </div>
       {:else if activePluginPanel}
-        <div class="pane">
-          <section class="card">
-            <span class="section-title">{activePluginPanel.label}</span>
+        <div class="pane general">
+          <section class="settings-group">
+            <h3 class="settings-group-title">{activePluginPanel.label}</h3>
             {#key activePluginPanel.pluginId}
               <div use:mountPluginPanel={activePluginPanel}></div>
             {/key}
@@ -727,14 +729,14 @@
   }
 
   .panel {
-    width: min(500px, 92vw);
+    width: min(560px, 92vw);
     max-height: 82vh;
     display: flex;
     flex-direction: column;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     overflow: hidden;
   }
 
@@ -758,7 +760,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--muted);
     padding: 0;
@@ -811,47 +813,8 @@
     gap: 0.6rem;
   }
 
-  .card {
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--panel);
-    padding: 0.65rem 0.7rem;
-  }
-
-  .section-title {
-    display: block;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text);
-    margin-bottom: 0.5rem;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    font-size: 0.8rem;
-    color: var(--text);
-    cursor: pointer;
-  }
-
-  .row input {
-    flex-shrink: 0;
-  }
-
-  .palette-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    font-size: 0.8rem;
-    color: var(--text);
-    margin-bottom: 0.5rem;
-  }
-
-  .palette-row:last-of-type {
-    margin-bottom: 0.3rem;
+  .pane.general {
+    gap: 0.6rem;
   }
 
   .dropdown {
@@ -861,13 +824,16 @@
   .select {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.4rem;
+    width: 11rem;
+    height: 26px;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 0.78rem;
-    padding: 0.3rem 0.5rem;
+    font-size: 0.8rem;
+    padding: 0 0.6rem;
     cursor: pointer;
   }
 
@@ -891,15 +857,17 @@
     padding: 0.25rem;
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    border-radius: var(--radius);
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 1px;
   }
 
   .dropdown-item {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
     width: 100%;
     border: 0;
     background: transparent;
@@ -907,9 +875,13 @@
     text-align: left;
     white-space: nowrap;
     padding: 0.35rem 0.6rem;
-    font-size: 0.78rem;
-    border-radius: 0.3rem;
+    font-size: 0.8rem;
+    border-radius: var(--radius);
     cursor: pointer;
+  }
+
+  .dropdown-detail {
+    color: var(--muted);
   }
 
   .dropdown-item:hover {
@@ -921,42 +893,57 @@
     font-weight: 600;
   }
 
-  .hotkey-row {
+  .mods {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
   }
 
   .mod {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.75rem;
+    height: 24px;
+    border: 0;
+    background: transparent;
     color: var(--muted);
-    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 0 0.55rem;
     white-space: nowrap;
+  }
+
+  .mod + .mod {
+    border-left: 1px solid var(--border);
+  }
+
+  .mod:hover {
+    color: var(--text);
+  }
+
+  .mod.active {
+    background: var(--panel-2);
+    color: var(--accent);
   }
 
   .key-input {
     width: 2.2rem;
+    height: 26px;
     text-align: center;
     text-transform: uppercase;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: inherit;
     font-size: 0.8rem;
-    padding: 0.3rem 0.2rem;
+    padding: 0 0.2rem;
   }
 
   .btn {
+    height: 26px;
     border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: inherit;
-    font-size: 0.78rem;
-    padding: 0.35rem 0.6rem;
+    font-size: 0.8rem;
+    padding: 0 0.7rem;
+    white-space: nowrap;
     cursor: pointer;
   }
 
@@ -969,83 +956,16 @@
     cursor: default;
   }
 
-  .saved-hint {
-    margin: 0.5rem 0 0;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-
   .error {
     margin: 0.5rem 0 0;
     font-size: 0.75rem;
     color: #ef4444;
   }
 
-  .db-current {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    margin: 0 0 0.5rem;
-    font-size: 0.8rem;
-    color: var(--text);
-  }
-
-  .db-path {
-    font-size: 0.7rem;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .sync-warning {
-    margin: 0 0 0.5rem;
-    font-size: 0.72rem;
-    line-height: 1.4;
-    color: var(--muted);
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    padding: 0.4rem 0.5rem;
-  }
-
-  .hint {
-    margin: 0 0 0.6rem;
-    font-size: 0.72rem;
-    color: var(--muted);
-  }
-
-  .action-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.4rem;
-    margin-bottom: 0.6rem;
-  }
-
-  .retention-row {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-
-  .retention-row .btn {
-    margin-left: auto;
-  }
-
-  .update-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    font-size: 0.8rem;
-    color: var(--text);
-  }
-
   .stepper {
     display: flex;
     align-items: stretch;
+    height: 26px;
   }
 
   /* Native number-input spin arrows are, like <select>/<option>, rendered
@@ -1061,8 +981,8 @@
     border-right: 0;
     background: var(--panel-2);
     color: var(--text);
-    font-size: 0.78rem;
-    padding: 0.25rem 0.1rem;
+    font-size: 0.8rem;
+    padding: 0 0.1rem;
   }
 
   .retention-input:focus {
@@ -1079,21 +999,21 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 1.4rem;
+    width: 1.6rem;
     border: 1px solid var(--border);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     line-height: 1;
     cursor: pointer;
   }
 
   .step-btn:first-child {
-    border-radius: 0.35rem 0 0 0.35rem;
+    border-radius: var(--radius) 0 0 var(--radius);
   }
 
   .step-btn:last-child {
-    border-radius: 0 0.35rem 0.35rem 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
   }
 
   .step-btn:hover:not(:disabled) {

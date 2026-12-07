@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import type { NoteRecord } from './lib/services/notesService';
-  import { SettingsService, type FlashPadSettings, type NoteNamingMode } from './lib/services/settingsService';
-  import { DEFAULT_DARK_PALETTE_ID, DEFAULT_LIGHT_PALETTE_ID, applyPalette, getPalette } from './lib/theme/palettes';
+  import { SettingsService, type FlashPadSettings, type KeyboardLayoutMode, type NoteNamingMode } from './lib/services/settingsService';
+  import { DEFAULT_DARK_PALETTE_ID, DEFAULT_LIGHT_PALETTE_ID, PALETTES, applyPalette, getPalette } from './lib/theme/palettes';
+  import { SHORTCUTS, matchShortcut, shortcutKeys, type ShortcutId } from './lib/shortcuts';
+  import CommandPalette, { type PaletteItem, type PaletteStep } from './lib/components/CommandPalette.svelte';
   import { HotkeyService } from './lib/services/hotkeyService';
   import { DatabaseService, type AppState } from './lib/services/databaseService';
   import { BackupService } from './lib/services/backupService';
@@ -121,6 +123,25 @@
   // onMount overwrites it with the saved width.
   let sidebarWidth = 260;
 
+  // Set once at startup from uses_tiling_wm (main.rs) - true under Hyprland.
+  let tilingWm = false;
+  let keyboardLayout: KeyboardLayoutMode = 'auto';
+  $: keyboardUi = keyboardLayout === 'on' || (keyboardLayout === 'auto' && tilingWm);
+  // The notes list starts hidden in the keyboard-first layout (the palette
+  // finds notes instead) and shown otherwise, until Alt+H says differently -
+  // that choice is remembered, null means "never toggled".
+  const SIDEBAR_VISIBLE_KEY = 'flashpad.sidebarVisible';
+  let sidebarPreference: boolean | null = (() => {
+    try {
+      const stored = window.localStorage.getItem(SIDEBAR_VISIBLE_KEY);
+      return stored == null ? null : stored === 'true';
+    } catch {
+      return null;
+    }
+  })();
+  $: sidebarVisible = sidebarPreference ?? !keyboardUi;
+  let paletteStep: PaletteStep | null = null;
+
   let query = '';
   let theme: FlashPadSettings['theme'] = 'dark';
   let lightPaletteId = DEFAULT_LIGHT_PALETTE_ID;
@@ -160,6 +181,14 @@
   // Alt+R and sidebar highlighting all act on this, not always $selectedId,
   // once a second pane can be focused instead.
   $: focusedNoteId = focusedPane === 'secondary' ? splitNoteId : $selectedId;
+  // The focused note's parent folders, for the footer while the notes list
+  // is hidden - the note's own title is already in the pane above it.
+  $: focusedNoteParentPath = (() => {
+    const note = $notes.find((n) => n.id === focusedNoteId);
+    if (!note || note.parentId == null) return null;
+    const parent = $notes.find((n) => n.id === note.parentId);
+    return parent ? notesStore.notePath(parent, $notes) : null;
+  })();
 
   // Dispatch point for "whichever pane currently has focus" - every
   // keyboard shortcut/toolbar action that acts on "the current note" goes
@@ -442,12 +471,17 @@
   // note's editor. Direction is derived from where focus actually is
   // (rather than tracked separately) so it stays correct no matter how
   // focus got there (mouse click, Tab, etc).
-  const toggleMenuFocus = () => {
+  // Shows the notes list first if it's hidden (keyboard-first layout).
+  const toggleMenuFocus = async () => {
     const active = document.activeElement;
     if (treeEl && active && treeEl.contains(active)) {
       if ($selectedId == null) return;
       activePaneRef()?.focus();
       return;
+    }
+    if (!sidebarVisible) {
+      toggleSidebar();
+      await tick();
     }
     // Focus the row for whichever note is currently open (falls back to
     // the first visible row automatically - see the visibleFlat/focusedKey
@@ -746,23 +780,28 @@
     applyPalette(getPalette(id));
   };
 
-  const toggleTheme = () => {
-    theme = theme === 'dark' ? 'light' : 'dark';
+  const setThemeMode = (mode: FlashPadSettings['theme']) => {
+    theme = mode;
     document.documentElement.dataset.theme = theme;
     void settingsService.saveTheme(theme);
     applyActivePalette();
   };
 
+  const toggleTheme = () => setThemeMode(theme === 'dark' ? 'light' : 'dark');
+
+  // Picking a palette also switches to its mode, so the choice shows right
+  // away - otherwise choosing a light palette while in dark mode would
+  // change nothing visible until the mode is toggled.
   const setLightPalette = (id: string) => {
     lightPaletteId = id;
     void settingsService.saveLightPalette(id);
-    if (theme === 'light') applyActivePalette();
+    setThemeMode('light');
   };
 
   const setDarkPalette = (id: string) => {
     darkPaletteId = id;
     void settingsService.saveDarkPalette(id);
-    if (theme === 'dark') applyActivePalette();
+    setThemeMode('dark');
   };
 
   const setVimMode = (enabled: boolean) => {
@@ -773,6 +812,11 @@
   const setNoteNamingMode = (mode: NoteNamingMode) => {
     noteNamingMode = mode;
     void settingsService.saveNoteNamingMode(mode);
+  };
+
+  const setKeyboardLayout = (mode: KeyboardLayoutMode) => {
+    keyboardLayout = mode;
+    void settingsService.saveKeyboardLayout(mode);
   };
 
   // Re-reads every enabled plugin from disk and re-activates it - clears
@@ -888,112 +932,299 @@
     heldKeyCodes.clear();
   };
 
-  const handleKeydown = (event: KeyboardEvent) => {
-    // Reordering (Alt+ArrowUp/Down): deliberately allowed to repeat while
-    // held, like holding a plain arrow key to move through a list, so
-    // checked before the single-fire guard below rather than through it.
+  const toggleSidebar = () => {
+    sidebarPreference = !sidebarVisible;
+    try {
+      window.localStorage.setItem(SIDEBAR_VISIBLE_KEY, String(sidebarPreference));
+    } catch {
+      // Not remembered across restarts then - still toggles for now.
+    }
+  };
+
+  // Alt+W - moves focus to the other split pane, the keyboard version of
+  // clicking into it.
+  const switchPane = () => {
+    if (!splitViewEnabled) return;
+    focusPane(focusedPane === 'primary' ? 'secondary' : 'primary');
+    requestAnimationFrame(() => activePaneRef()?.focus());
+  };
+
+  const openSettings = () => {
+    settingsOpen = true;
+  };
+
+  // Every shortcut's action, keyed by its id in shortcuts.ts - shared by
+  // the key handler below and the command palette's action rows.
+  const shortcutActions: Record<ShortcutId, () => void> = {
+    palette: () => openPalette(),
+    settings: openSettings,
+    shortcuts: () => (shortcutsOpen = true),
+    newNote: () => void createNoteIn($activeParentId),
+    toggleLock: () => {
+      if (focusedNoteId != null) void notesStore.toggleLock(focusedNoteId);
+    },
+    deleteNote: () => {
+      if (focusedNoteId != null) void deleteNoteById(focusedNoteId);
+    },
+    toggleMarkdown: () => activePaneRef()?.toggleMarkdown(),
+    toggleEditorMode: () => {
+      if (focusedNoteId != null) void activePaneRef()?.toggleEditorMode();
+    },
+    splitView: toggleSplitView,
+    switchPane,
     // Keyboard equivalent of dragging a row - works identically on every
     // platform, unlike HTML5 drag-and-drop (see tauri.windows.conf.json).
-    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-      event.preventDefault();
-      if ($selectedId != null) void notesStore.moveNoteOrder($selectedId, event.key === 'ArrowUp' ? -1 : 1);
-      return;
-    }
-
-    // Nesting (Alt+ArrowLeft/ArrowRight): same repeat-while-held treatment
-    // as reordering above - right/"indent" nests under the previous
-    // sibling, left/"outdent" promotes to the parent's level.
-    if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-      event.preventDefault();
-      if ($selectedId != null) {
-        void (event.key === 'ArrowRight' ? notesStore.indentNote($selectedId) : notesStore.outdentNote($selectedId));
-      }
-      return;
-    }
-
-    // Every shortcut here is a single, discrete action (create a note,
-    // delete a note, insert a timestamp, ...) - none of them should repeat
-    // just because a key was held a moment too long.
-    if (heldKeyCodes.has(event.code)) return;
-    heldKeyCodes.add(event.code);
-
-    if (event.altKey && event.key === '1') {
-      event.preventDefault();
-      insertNewline();
-    }
-
-    if (event.altKey && event.key === '2') {
-      event.preventDefault();
-      insertTimestamp();
-    }
-
-    if (event.altKey && event.key === '3') {
-      event.preventDefault();
-      insertDateline();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'n') {
-      event.preventDefault();
-      void createNoteIn($activeParentId);
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'l') {
-      event.preventDefault();
-      if (focusedNoteId != null) void notesStore.toggleLock(focusedNoteId);
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'd') {
-      event.preventDefault();
-      if (focusedNoteId != null) void deleteNoteById(focusedNoteId);
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'm') {
-      event.preventDefault();
-      activePaneRef()?.toggleMarkdown();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'e') {
-      event.preventDefault();
-      if (focusedNoteId != null) void activePaneRef()?.toggleEditorMode();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'b') {
-      event.preventDefault();
-      void cycleDatabase();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 't') {
-      event.preventDefault();
-      toggleMenuFocus();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'o') {
-      event.preventDefault();
-      activePaneRef()?.openLinkAtCursor();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'f') {
-      event.preventDefault();
-      void formatActiveNote();
-    }
-
-    if (event.altKey && event.key.toLowerCase() === 'r') {
-      event.preventDefault();
+    moveUp: () => {
+      if ($selectedId != null) void notesStore.moveNoteOrder($selectedId, -1);
+    },
+    moveDown: () => {
+      if ($selectedId != null) void notesStore.moveNoteOrder($selectedId, 1);
+    },
+    // Right/"indent" nests under the previous sibling, left/"outdent"
+    // promotes to the parent's level.
+    indent: () => {
+      if ($selectedId != null) void notesStore.indentNote($selectedId);
+    },
+    outdent: () => {
+      if ($selectedId != null) void notesStore.outdentNote($selectedId);
+    },
+    insertDivider: insertNewline,
+    insertTimestamp,
+    insertDateline,
+    openLink: () => activePaneRef()?.openLinkAtCursor(),
+    format: formatActiveNote,
+    lineNumbers: () => {
       if (focusedNoteId != null) void toggleLineNumbers(focusedNoteId);
-    }
+    },
+    nextDatabase: () => void cycleDatabase(),
+    focusTree: () => void toggleMenuFocus(),
+    toggleSidebar,
+  };
 
-    if (event.altKey && event.key.toLowerCase() === 'v') {
+  const handleKeydown = (event: KeyboardEvent) => {
+    const shortcut = matchShortcut(event);
+    if (shortcut) {
       event.preventDefault();
-      toggleSplitView();
+      // Reordering/nesting is allowed to repeat while held, like holding a
+      // plain arrow key to move through a list. Every other shortcut is a
+      // single, discrete action (create a note, delete a note, insert a
+      // timestamp, ...) - none of them should repeat just because a key was
+      // held a moment too long.
+      if (!shortcut.repeats) {
+        if (heldKeyCodes.has(event.code)) return;
+        heldKeyCodes.add(event.code);
+      }
+      shortcutActions[shortcut.id]();
+      return;
     }
 
     if (event.key === 'Escape') {
-      if (contextMenu || shortcutsOpen || settingsOpen || markdownHelpOpen || confirmState || updateDetailsOpen || $activePluginForm || $activePluginMessage) return;
+      if (contextMenu || shortcutsOpen || settingsOpen || markdownHelpOpen || confirmState || updateDetailsOpen || paletteStep || $activePluginForm || $activePluginMessage) return;
       event.preventDefault();
       void invoke('hide_window').catch(() => {
         status.set('Window hidden');
       });
     }
+  };
+
+  // ---------- command palette ----------
+
+  const noteItem = (note: NoteRecord, prefix: string, run: (note: NoteRecord) => PaletteStep | void): PaletteItem => {
+    const path = notesStore.notePath(note, $notes);
+    const parent = path.slice(0, Math.max(0, path.length - note.title.length - 3));
+    return { id: `${prefix}:${note.id}`, label: note.title || 'Untitled', detail: parent || undefined, run: () => run(note) };
+  };
+
+  const pickNoteStep = (placeholder: string, run: (note: NoteRecord) => PaletteStep | void): PaletteStep => ({
+    kind: 'list',
+    placeholder,
+    items: $notes.map((note) => noteItem(note, 'pick', run)),
+  });
+
+  const actionItem = (id: ShortcutId, label?: string): PaletteItem => ({
+    id: `action:${id}`,
+    label: label ?? SHORTCUTS.find((s) => s.id === id)!.label,
+    hint: shortcutKeys(id),
+    run: () => shortcutActions[id](),
+  });
+
+  // Everything the toolbar, the sidebar's context menus and Settings'
+  // quick toggles can do, so the keyboard-first layout loses nothing by
+  // hiding them. Notes come first: typing a title is the common case.
+  const buildPaletteItems = (): PaletteItem[] => {
+    const current = focusedNoteId != null ? $notes.find((n) => n.id === focusedNoteId) : undefined;
+    const items: PaletteItem[] = $notes.map((note) =>
+      noteItem(note, 'open', (n) => {
+        void openNote(n.id, true);
+      }),
+    );
+
+    items.push(
+      actionItem('newNote'),
+      {
+        id: 'newSubnote',
+        label: 'New subnote',
+        detail: current?.title,
+        run: () => {
+          if (current) void createNoteIn(current.id);
+        },
+      },
+      {
+        id: 'renameNote',
+        label: 'Rename note…',
+        detail: current?.title,
+        run: () =>
+          current && !current.isLocked
+            ? { kind: 'input', placeholder: 'New title', initial: current.title, onSubmit: (value) => void commitRename(`note:${current.id}`, value) }
+            : undefined,
+      },
+      {
+        id: 'moveNote',
+        label: 'Move note to…',
+        detail: current?.title,
+        run: () =>
+          current
+            ? {
+                kind: 'list',
+                placeholder: `Move "${current.title}" under…`,
+                items: notesStore.buildMoveTargetItems((target) => void notesStore.moveNoteTo(current.id, target), current.id).map((target, i) => ({
+                  id: `move:${i}`,
+                  label: target.label,
+                  run: () => target.action?.(),
+                })),
+              }
+            : undefined,
+      },
+      {
+        id: 'duplicateNote',
+        label: 'Duplicate note',
+        detail: current?.title,
+        run: () => {
+          if (current) void duplicateNote(current.id);
+        },
+      },
+      {
+        id: 'exportNote',
+        label: 'Export note to .txt…',
+        detail: current?.title,
+        run: () => {
+          if (current) void exportNoteToTxt(current.id);
+        },
+      },
+      {
+        id: 'copyNote',
+        label: 'Copy note',
+        detail: current?.title,
+        run: () => {
+          if (current) notesStore.copyNote(current.id);
+        },
+      },
+      {
+        id: 'cutNote',
+        label: 'Cut note',
+        detail: current?.title,
+        run: () => {
+          if (current) notesStore.cutNote(current.id);
+        },
+      },
+      {
+        id: 'pasteNote',
+        label: 'Paste note here',
+        run: () => {
+          if ($clipboard) void notesStore.pasteNote($activeParentId);
+        },
+      },
+      actionItem('toggleLock', current?.isLocked ? 'Unlock note' : 'Lock note'),
+      actionItem('deleteNote'),
+      actionItem('toggleMarkdown'),
+      actionItem('toggleEditorMode'),
+      actionItem('format'),
+      actionItem('lineNumbers'),
+      { id: 'searchInNote', label: 'Search / replace in note', hint: 'Ctrl+F', run: () => activePaneRef()?.openSearch() },
+      actionItem('insertDivider'),
+      actionItem('insertTimestamp'),
+      actionItem('insertDateline'),
+      actionItem('openLink'),
+      actionItem('splitView'),
+      {
+        id: 'openInSplit',
+        label: 'Open note in split pane…',
+        run: () =>
+          pickNoteStep('Open in the other pane…', (note) => {
+            if (!splitViewEnabled) toggleSplitView();
+            else focusPane(focusedPane === 'primary' ? 'secondary' : 'primary');
+            selectNote(note);
+          }),
+      },
+      actionItem('switchPane'),
+      actionItem('toggleSidebar'),
+      actionItem('focusTree'),
+      { id: 'expandAll', label: 'Expand all notes', run: () => notesStore.expandAll() },
+      { id: 'collapseAll', label: 'Collapse all notes', run: () => notesStore.collapseAll() },
+      actionItem('nextDatabase'),
+      {
+        id: 'switchDatabase',
+        label: 'Switch database…',
+        run: () => ({
+          kind: 'list',
+          placeholder: 'Switch to…',
+          items: [
+            ...$databases.map((db) => ({
+              id: `db:${db.id}`,
+              label: db.name,
+              detail: db.id === $activeDatabaseId && $activeCloudNotebookId == null ? 'active' : undefined,
+              run: () => void switchToDatabase(db.id),
+            })),
+            ...$cloudNotebooks.map((nb) => ({
+              id: `cloud:${nb.id}`,
+              label: nb.name,
+              detail: nb.id === $activeCloudNotebookId ? 'cloud · active' : 'cloud',
+              run: () => void switchToCloudNotebook(nb.id),
+            })),
+          ],
+        }),
+      },
+      { id: 'toggleTheme', label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode', run: toggleTheme },
+      {
+        id: 'choosePalette',
+        label: 'Color theme…',
+        run: () => ({
+          kind: 'list',
+          placeholder: 'Color theme…',
+          items: PALETTES.map((palette) => ({
+            id: `palette:${palette.id}`,
+            label: palette.name,
+            detail: palette.mode,
+            run: () => {
+              if (palette.mode === 'light') setLightPalette(palette.id);
+              else setDarkPalette(palette.id);
+            },
+          })),
+        }),
+      },
+      {
+        id: 'markdownGuide',
+        label: 'Markdown guide',
+        run: () => {
+          markdownHelpOpen = true;
+        },
+      },
+      actionItem('shortcuts'),
+      actionItem('settings'),
+      { id: 'hideWindow', label: 'Hide window', hint: 'Esc', run: () => void invoke('hide_window').catch(() => {}) },
+    );
+    return items;
+  };
+
+  const openPalette = () => {
+    if (paletteStep) return;
+    contextMenu = null;
+    paletteStep = { kind: 'list', placeholder: 'Open a note or run a command…', items: buildPaletteItems() };
+  };
+
+  const closePalette = () => {
+    paletteStep = null;
+    requestAnimationFrame(() => activePaneRef()?.focus());
   };
 
   // Both editors write their own text/plain flavor from a copy/cut handler
@@ -1027,6 +1258,9 @@
     // below), so there's no risk of a visible flash of the wrong corner
     // style regardless of how long it takes.
     const platformPromise = invoke<string>('platform_name').catch(() => 'unknown');
+    void invoke<boolean>('uses_tiling_wm')
+      .then((tiling) => (tilingWm = tiling))
+      .catch(() => {});
     try {
       // Loaded and applied ahead of databaseService.init() below,
       // deliberately in its own try/catch: the visible theme shouldn't
@@ -1039,6 +1273,7 @@
       dismissedUpdateVersion = settings.dismissedUpdateVersion;
       vimModeEnabled = settings.vimMode;
       noteNamingMode = settings.noteNamingMode;
+      keyboardLayout = settings.keyboardLayout;
       document.documentElement.dataset.theme = theme;
       applyActivePalette();
       enabledPluginIds = settings.enabledPlugins;
@@ -1168,9 +1403,10 @@
     </div>
   </div>
 {:else}
-<div class="app-shell" class:squared={windowSquared} on:contextmenu|preventDefault>
+<div class="app-shell" class:squared={windowSquared} class:keyboard={keyboardUi} on:contextmenu|preventDefault>
   <ResizeHandles squared={windowSquared} />
   <TitleBar bind:squared={titleBarSquared} />
+  {#if !keyboardUi}
   <ActionToolbar
     {isMarkdownActive}
     onOpenNotesMenu={openNotesMenu}
@@ -1184,8 +1420,10 @@
     {splitViewEnabled}
     onToggleSplitView={toggleSplitView}
   />
+  {/if}
 
   <div class="shell">
+  {#if sidebarVisible}
   <aside class="sidebar" style="width: {sidebarWidth}px">
     <div
       class="tree"
@@ -1266,6 +1504,7 @@
   </aside>
 
   <SidebarResizer bind:width={sidebarWidth} />
+  {/if}
 
   <div class="content-column">
     <div class="panes">
@@ -1308,6 +1547,9 @@
 
     <Footer
       bind:query
+      showSearch={sidebarVisible}
+      databaseName={$activeDatabaseName}
+      noteParentPath={focusedNoteParentPath}
       {isSearching}
       searchResultsCount={searchResults.length}
       {searchMatchIndex}
@@ -1327,10 +1569,15 @@
   <ShortcutsPanel hotkey={hotkeySetting} onClose={() => (shortcutsOpen = false)} />
 {/if}
 
+{#if paletteStep}
+  <CommandPalette step={paletteStep} onClose={closePalette} />
+{/if}
+
 {#if settingsOpen}
   <SettingsPanel
     hotkey={hotkeySetting}
     onHotkeyChange={(next) => (hotkeySetting = next)}
+    themeMode={theme}
     {lightPaletteId}
     {darkPaletteId}
     onLightPaletteChange={setLightPalette}
@@ -1339,6 +1586,8 @@
     onVimModeChange={setVimMode}
     {noteNamingMode}
     onNoteNamingModeChange={setNoteNamingMode}
+    {keyboardLayout}
+    onKeyboardLayoutChange={setKeyboardLayout}
     {enabledPluginIds}
     onSetPluginEnabled={setPluginEnabled}
     onReloadPlugins={reloadPlugins}
@@ -1427,9 +1676,9 @@
 
 <style>
   /* --bg/--panel/--panel-2/--text/etc are no longer set here - the active
-     palette (any of the FlashPad or Catppuccin options, not just "light" or
+     palette (any of the FlashPad, Catppuccin or Therbbthole options, not just "light" or
      "dark") is applied at runtime via applyPalette() in the script above,
-     since a static stylesheet rule can't express "whichever of six palettes
+     since a static stylesheet rule can't express "whichever of seven palettes
      is currently selected". color-scheme (native scrollbars/form controls)
      only ever needs to follow light/dark mode though, so that alone still
      lives here, keyed off the same data-theme attribute. */
@@ -1454,7 +1703,7 @@
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    border-radius: 0.6rem;
+    border-radius: var(--window-radius);
     overflow: hidden;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), 0 2px 16px rgba(0, 0, 0, 0.35);
   }
@@ -1471,7 +1720,7 @@
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    border-radius: 0.6rem;
+    border-radius: var(--window-radius);
     overflow: hidden;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), 0 2px 16px rgba(0, 0, 0, 0.35);
   }
@@ -1513,7 +1762,7 @@
 
   .startup-error-actions .btn {
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--text);
     font-size: 0.82rem;
@@ -1539,7 +1788,7 @@
   .sidebar {
     flex-shrink: 0;
     padding: 0.75rem;
-    background: var(--panel);
+    background: var(--sidebar, var(--panel));
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
@@ -1552,7 +1801,6 @@
     justify-content: space-between;
     gap: 0.4rem;
     padding-top: 0.4rem;
-    border-top: 1px solid var(--border);
   }
 
   .db-indicator {
@@ -1561,7 +1809,7 @@
     gap: 0.3rem;
     min-width: 0;
     border: 0;
-    border-radius: 0.3rem;
+    border-radius: var(--radius);
     padding: 0.15rem 0.3rem;
     background: transparent;
     color: var(--muted);
@@ -1590,7 +1838,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--muted);
     padding: 0;
@@ -1640,6 +1888,7 @@
 
   .content-column {
     flex: 1;
+    background: var(--editor, var(--bg));
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -1669,8 +1918,8 @@
     max-width: min(320px, calc(100vw - 1.5rem));
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius);
+    box-shadow: none;
     padding: 0.5rem 0.75rem;
     font-size: 0.78rem;
     color: var(--text);
