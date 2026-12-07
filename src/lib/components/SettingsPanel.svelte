@@ -26,6 +26,8 @@
   export let onVimModeChange: (enabled: boolean) => void;
   export let noteNamingMode: NoteNamingMode;
   export let onNoteNamingModeChange: (mode: NoteNamingMode) => void;
+  export let weekFolders: boolean;
+  export let onWeekFoldersChange: (enabled: boolean) => void;
   export let keyboardLayout: KeyboardLayoutMode;
   export let onKeyboardLayoutChange: (mode: KeyboardLayoutMode) => void;
   export let enabledPluginIds: string[];
@@ -563,6 +565,13 @@
                 />
               </div>
             {/if}
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-label">Week folders</span>
+                <span class="setting-detail">New notes next to folders like v46 go in this week's folder</span>
+              </div>
+              <Segmented label="Week folders" value={weekFolders} onChange={onWeekFoldersChange} />
+            </div>
           </section>
 
           <section class="settings-group">

@@ -4,6 +4,7 @@ import { NotesService, type NoteRecord, type NotesBackend } from '../services/no
 import type { TreeItem } from '../components/TreeNode.svelte';
 import type { ContextMenuItem } from '../components/ContextMenu.svelte';
 import { status } from './statusStore';
+import { WEEK_FOLDER_TITLE, weekFolderTitle } from '../utils/isoWeek';
 
 // The local Tauri/SQLite backend, kept as its own reference (not just the
 // initial value of activeBackend below) because importFlashNoteFolder is
@@ -229,6 +230,29 @@ export async function createNoteIn(parentId: number | null, defaultTitle = 'Unti
   focusedKey.set(`note:${created.id}`);
   status.set('New note');
   return created;
+}
+
+// Week folders: if the place a new note is going holds folders titled like
+// "v46" (or is one itself, e.g. last week's), return the folder for the
+// current week instead, creating it next to the others if it's missing.
+// Anywhere without week folders, parentId comes back unchanged.
+export async function resolveWeekFolder(parentId: number | null): Promise<number | null> {
+  const noteList = get(notes);
+  const parent = parentId != null ? noteList.find((n) => n.id === parentId) : undefined;
+  const containerId = parent && WEEK_FOLDER_TITLE.test(parent.title.trim()) ? parent.parentId : parentId;
+  const siblings = noteList.filter((n) => n.parentId === containerId);
+  if (!siblings.some((n) => WEEK_FOLDER_TITLE.test(n.title.trim()))) return parentId;
+
+  const title = weekFolderTitle();
+  const existing = siblings.find((n) => n.title.trim().toLowerCase() === title);
+  if (existing) return existing.id;
+
+  const folder = await activeBackend.create({ title, content: '', parentId: containerId });
+  notes.update((list) => [folder, ...list]);
+  if (containerId != null) {
+    expandedNotes.update((set) => (set.has(containerId) ? set : new Set(set).add(containerId)));
+  }
+  return folder.id;
 }
 
 // Imports a FlashNote export (a different, unrelated app): folders become
