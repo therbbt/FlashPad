@@ -450,7 +450,7 @@
         <!-- A box per group with its title inside, and every setting one row
              in it - label on the left, control on the right - all in one
              text size, so the tab reads as one clean list. -->
-        <div class="pane general">
+        <div class="pane general general-tab">
           <section class="settings-group">
             <h3 class="settings-group-title">Startup</h3>
             <div class="setting">
@@ -836,6 +836,17 @@
 
   .pane.general {
     gap: 0.6rem;
+  }
+
+  /* The General tab gets more room around and inside its groups than the
+     other tabs. */
+  .pane.general-tab {
+    gap: 1rem;
+    padding: 0.25rem;
+  }
+
+  .general-tab .settings-group {
+    padding: 0.85rem 1rem 0.45rem;
   }
 
   .dropdown {
