@@ -58,7 +58,7 @@
   // reactivation fails), so App.svelte needs the AppState itself to decide
   // whether to show the notes view or the startup-error view.
   export let onReloaded: (state: AppState) => Promise<void>;
-  export let initialTab: 'general' | 'database' | 'plugins' = 'general';
+  export let initialTab: 'general' | 'database' | 'plugins' | 'updates' = 'general';
 
   const autostartService = new AutostartService();
   const hotkeyService = new HotkeyService();
@@ -75,6 +75,7 @@
     tab !== 'general' &&
     tab !== 'database' &&
     tab !== 'plugins' &&
+    tab !== 'updates' &&
     !$pluginSettingsPanels.some((panel) => panel.pluginId === tab)
   ) {
     tab = 'plugins';
@@ -424,6 +425,13 @@
         </svg>
         Plugins
       </button>
+      <button class="tab" class:active={tab === 'updates'} on:click={() => (tab = 'updates')}>
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 2v8.5M4.5 7 8 10.5 11.5 7" />
+          <path d="M2.5 11v2.5h11V11" />
+        </svg>
+        Updates
+      </button>
       {#each $pluginSettingsPanels as panel (panel.pluginId)}
         <button class="tab" class:active={tab === panel.pluginId} on:click={() => (tab = panel.pluginId)}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
@@ -573,7 +581,9 @@
               <Segmented label="Week folders" value={weekFolders} onChange={onWeekFoldersChange} />
             </div>
           </section>
-
+        </div>
+      {:else if tab === 'updates'}
+        <div class="pane general">
           <section class="settings-group">
             <h3 class="settings-group-title">Updates</h3>
             <div class="setting">
