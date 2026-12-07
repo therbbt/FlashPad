@@ -1,0 +1,102 @@
+/* Settings' shared layout, used by every tab (SettingsPanel and the
+   sections it embeds): a box per group with its title inside, one row per
+   setting - label on the left, control(s) on the right - and one text size
+   throughout; the title and details are only dimmer. Global rather than
+   scoped so the Database and Plugins sections render the same rows. */
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 0.55rem 0.75rem 0.2rem;
+  font-size: 0.8rem;
+}
+
+.settings-group-title {
+  margin: 0 0 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0;
+}
+
+.setting + .setting,
+.setting-message + .setting,
+.setting + .setting-block,
+.setting-block + .setting {
+  border-top: 1px solid var(--border);
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.setting-label {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-label.current {
+  color: var(--accent);
+}
+
+/* Secondary text in a row (a path, a version) - same size, dimmer. */
+.setting-detail {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* A status line under a row: "Saved", an error, a sync warning. */
+.setting-message {
+  margin: 0;
+  padding: 0 0 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.setting-message.error {
+  color: #ef4444;
+}
+
+/* Something a row opens below itself (a form, a share panel). */
+.setting-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0;
+}
+
+.setting-input {
+  height: 26px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  padding: 0 0.5rem;
+}
