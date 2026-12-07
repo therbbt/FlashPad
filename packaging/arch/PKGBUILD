@@ -1,0 +1,48 @@
+# Packages an already-built FlashPad binary as an Arch package
+# (.pkg.tar.zst). Build the binary first, from the repo root:
+#
+#   npm install && npm run tauri build -- --no-bundle
+#
+# then, from this directory:
+#
+#   makepkg -si          # builds the package and installs it with pacman
+#
+# Building happens outside makepkg on purpose: makepkg refuses to run as
+# root, and CI's Node/Rust toolchains are installed for root in the
+# container, so this only does the packaging step.
+#
+# pkgver is read from tauri.conf.json so there's no third place to bump.
+
+pkgname=flashpad
+pkgver=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' ../../src-tauri/tauri.conf.json | head -n1)
+pkgrel=1
+pkgdesc="Global-hotkey quick-notes desktop app"
+arch=('x86_64')
+url="https://github.com/therbbt/FlashPad"
+license=('Apache-2.0')
+depends=('webkit2gtk-4.1' 'gtk3' 'librsvg' 'libayatana-appindicator')
+options=('!strip' '!debug')
+
+package() {
+  local repo="$startdir/../.."
+
+  install -Dm755 "$repo/src-tauri/target/release/flashpad" "$pkgdir/usr/bin/flashpad"
+
+  install -Dm644 "$repo/src-tauri/icons/32x32.png" "$pkgdir/usr/share/icons/hicolor/32x32/apps/flashpad.png"
+  install -Dm644 "$repo/src-tauri/icons/128x128.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/flashpad.png"
+  install -Dm644 "$repo/src-tauri/icons/128x128@2x.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/flashpad.png"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/flashpad.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=FlashPad
+Comment=Global-hotkey quick-notes app
+Exec=flashpad
+Icon=flashpad
+Terminal=false
+Categories=Utility;TextEditor;
+StartupWMClass=Flashpad
+DESKTOP
+
+  install -Dm644 "$repo/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

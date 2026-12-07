@@ -69,3 +69,51 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
           if-no-files-found: error
+
+  build-arch:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      # Same idea as the Fedora job above, but in an Arch container, so the
+      # binary links against Arch's own webkit2gtk-4.1/gtk3 and the package
+      # is built with the real makepkg.
+      - name: Install system dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git curl file \
+            webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator
+
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build FlashPad
+        # --no-bundle: the Arch package is made by makepkg below, so Tauri
+        # only needs to produce the binary (and doesn't sign anything).
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run tauri build -- --no-bundle
+
+      - name: Package with makepkg
+        # makepkg refuses to run as root, so hand the tree to a throwaway
+        # user for this step.
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --nodeps"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlashPad-arch
+          path: packaging/arch/*.pkg.tar.zst
+          if-no-files-found: error

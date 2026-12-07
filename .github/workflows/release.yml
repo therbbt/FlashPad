@@ -159,3 +159,51 @@ jobs:
           releaseDraft: true
           generateReleaseNotes: true
           args: --bundles deb,rpm
+
+  release-arch:
+    # Waits for release-linux so the draft release tauri-action creates
+    # already exists to upload into.
+    needs: release-linux
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      # Same steps as build-arch in build-linux.yml - see there for why.
+      - name: Install system dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git curl file github-cli \
+            webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator
+
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build FlashPad
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run tauri build -- --no-bundle
+
+      - name: Package with makepkg
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --nodeps"
+
+      - name: Upload to the draft release
+        # Not part of latest.json: the in-app updater can't replace a
+        # pacman-installed app, so Arch users update by installing the
+        # newer package.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" packaging/arch/*.pkg.tar.zst \
+            --repo "${{ github.repository }}" --clobber
